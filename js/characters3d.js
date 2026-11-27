@@ -6,7 +6,7 @@
  */
 
 class Character3DFactory {
-  static create(avatarKey, customColor) {
+  static create(avatarKey, customColor, hatKey = 'none') {
     const root = new THREE.Group();
     const animParts = {
       legs: [],
@@ -48,9 +48,22 @@ class Character3DFactory {
       this.buildFox(root, animParts);
     }
 
+    // Add winter mittens/arms if the animal didn't define custom arms/wings
+    if (animParts.arms.length === 0) {
+      this.addWinterArms(root, animParts, customColor);
+    }
+
+    // Add cozy winter boots on legs & festive belt
+    this.addWinterDetails(root, animParts, customColor);
+
+    // Add chosen hat / accessory
+    if (hatKey && hatKey !== 'none') {
+      this.addHat(root, hatKey, customColor);
+    }
+
     // Ground Shadow Disc
     const shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35 });
-    const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.85, 16), shadowMat);
+    const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.9, 20), shadowMat);
     shadow.rotation.x = -Math.PI / 2;
     shadow.position.y = 0.04;
     root.add(shadow);
@@ -59,20 +72,185 @@ class Character3DFactory {
     return root;
   }
 
-  // Helper for eyes
+  // Helper for expressive realistic eyes + rosy winter cheeks
   static addCuteEyes(parent, headY, zOffset = 0.44, eyeDistance = 0.22) {
-    const eyeMat = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.2 });
+    const scleraMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.25 });
+    const eyeMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.12, metalness: 0.1 });
     const pupilMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    const blushMat = new THREE.MeshStandardMaterial({ color: 0xfb7185, roughness: 0.8, transparent: true, opacity: 0.65 });
 
     [-eyeDistance, eyeDistance].forEach(x => {
-      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), eyeMat);
-      eye.position.set(x, headY, zOffset);
+      // Subtle eye socket / sclera rim
+      const sclera = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 12), scleraMat);
+      sclera.position.set(x, headY, zOffset - 0.015);
+      sclera.scale.set(1.0, 1.15, 0.6);
+      parent.add(sclera);
+
+      // Glossy dark iris/pupil
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.08, 12, 12), eyeMat);
+      eye.position.set(x, headY, zOffset + 0.01);
       parent.add(eye);
 
-      const sparkle = new THREE.Mesh(new THREE.SphereGeometry(0.025, 6, 6), pupilMat);
-      sparkle.position.set(x + 0.02, headY + 0.03, zOffset + 0.06);
+      // Catchlight sparkle
+      const sparkle = new THREE.Mesh(new THREE.SphereGeometry(0.026, 8, 8), pupilMat);
+      sparkle.position.set(x + 0.025, headY + 0.03, zOffset + 0.07);
       parent.add(sparkle);
+
+      // Rosy winter cheek
+      const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 10), blushMat);
+      cheek.position.set(x * 1.35, headY - 0.14, zOffset - 0.04);
+      cheek.scale.set(1.1, 0.7, 0.5);
+      parent.add(cheek);
     });
+  }
+
+  // Articulated winter arms with cozy mittens
+  static addWinterArms(root, anim, customColor) {
+    const sleeveMat = new THREE.MeshStandardMaterial({ color: customColor || 0x3b82f6, roughness: 0.65 });
+    const furMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.9 });
+    const mittenMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.7 });
+
+    [-0.52, 0.52].forEach((x, idx) => {
+      const armGroup = new THREE.Group();
+      armGroup.position.set(x, 1.35, 0);
+
+      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.1, 0.52, 12), sleeveMat);
+      arm.position.y = -0.24;
+      arm.castShadow = true;
+      armGroup.add(arm);
+
+      const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.04, 8, 14), furMat);
+      cuff.rotation.x = Math.PI / 2;
+      cuff.position.y = -0.46;
+      armGroup.add(cuff);
+
+      const mitten = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 12), mittenMat);
+      mitten.position.y = -0.55;
+      armGroup.add(mitten);
+
+      armGroup.rotation.z = idx === 0 ? 0.25 : -0.25;
+      root.add(armGroup);
+      anim.arms.push(armGroup);
+    });
+  }
+
+  // Winter boots & festive belt
+  static addWinterDetails(root, anim, customColor) {
+    const bootMat = new THREE.MeshStandardMaterial({ color: 0x3b2f2f, roughness: 0.75 });
+    const furMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 });
+    const beltMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5 });
+    const buckleMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.8, roughness: 0.2 });
+
+    // Add winter boots to legs
+    if (anim.legs && anim.legs.length > 0) {
+      anim.legs.forEach(legGroup => {
+        const boot = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.16, 0.34), bootMat);
+        boot.position.set(0, -0.48, 0.06);
+        boot.castShadow = true;
+        legGroup.add(boot);
+
+        const furTrim = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.08, 12), furMat);
+        furTrim.position.set(0, -0.38, 0);
+        legGroup.add(furTrim);
+      });
+    }
+
+    // Cozy belt around waist
+    const belt = new THREE.Mesh(new THREE.TorusGeometry(0.49, 0.055, 8, 20), beltMat);
+    belt.rotation.x = Math.PI / 2;
+    belt.position.y = 0.82;
+    root.add(belt);
+
+    const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.14, 0.08), buckleMat);
+    buckle.position.set(0, 0.82, 0.51);
+    root.add(buckle);
+  }
+
+  // Customizable Hats & Accessories
+  static addHat(root, hatKey, customColor) {
+    const accentColor = customColor || 0x3b82f6;
+    const whiteFurMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 });
+
+    if (hatKey === 'santa') {
+      const redMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.7 });
+      const brim = new THREE.Mesh(new THREE.TorusGeometry(0.44, 0.1, 10, 20), whiteFurMat);
+      brim.rotation.x = Math.PI / 2;
+      brim.position.y = 2.18;
+      root.add(brim);
+
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.85, 16), redMat);
+      cone.position.set(0, 2.58, -0.05);
+      cone.rotation.x = -0.22;
+      cone.castShadow = true;
+      root.add(cone);
+
+      const pom = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 12), whiteFurMat);
+      pom.position.set(0, 2.98, -0.22);
+      root.add(pom);
+    } else if (hatKey === 'beanie') {
+      const knitMat = new THREE.MeshStandardMaterial({ color: accentColor, roughness: 0.85 });
+      const brim = new THREE.Mesh(new THREE.TorusGeometry(0.44, 0.09, 10, 20), knitMat);
+      brim.rotation.x = Math.PI / 2;
+      brim.position.y = 2.16;
+      root.add(brim);
+
+      const dome = new THREE.Mesh(new THREE.SphereGeometry(0.43, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2), knitMat);
+      dome.position.y = 2.18;
+      root.add(dome);
+
+      const pom = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 12), whiteFurMat);
+      pom.position.y = 2.65;
+      root.add(pom);
+    } else if (hatKey === 'crown') {
+      const goldMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.85, roughness: 0.2 });
+      const gemMat = new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xef4444, emissiveIntensity: 0.5 });
+
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.28, 0.22, 16), goldMat);
+      band.position.y = 2.32;
+      root.add(band);
+
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * Math.PI * 2;
+        const spike = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.24, 6), goldMat);
+        spike.position.set(Math.sin(a) * 0.28, 2.5, Math.cos(a) * 0.28);
+        root.add(spike);
+      }
+
+      const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.08), gemMat);
+      gem.position.set(0, 2.34, 0.32);
+      root.add(gem);
+    } else if (hatKey === 'earmuffs') {
+      const muffMat = new THREE.MeshStandardMaterial({ color: accentColor, roughness: 0.6 });
+      const band = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.04, 8, 20, Math.PI), new THREE.MeshStandardMaterial({ color: 0x334155 }));
+      band.position.y = 1.85;
+      root.add(band);
+
+      [-0.5, 0.5].forEach(x => {
+        const muff = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 12), muffMat);
+        muff.position.set(x, 1.85, 0);
+        muff.scale.set(0.6, 1, 1);
+        root.add(muff);
+      });
+    } else if (hatKey === 'antlers') {
+      const antlerMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.7 });
+      const bellMat = new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xdc2626, emissiveIntensity: 0.3 });
+
+      [-0.25, 0.25].forEach(x => {
+        const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.55, 8), antlerMat);
+        stem.position.set(x, 2.42, 0);
+        stem.rotation.z = x > 0 ? -0.35 : 0.35;
+        root.add(stem);
+
+        const branch = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 0.28, 8), antlerMat);
+        branch.position.set(x * 1.4, 2.52, 0);
+        branch.rotation.z = x > 0 ? 0.5 : -0.5;
+        root.add(branch);
+      });
+
+      const bell = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 10), bellMat);
+      bell.position.set(0, 2.26, 0.36);
+      root.add(bell);
+    }
   }
 
   // 1. 🦊 FOX (Лисеня)
@@ -101,16 +279,16 @@ class Character3DFactory {
     root.add(head);
     anim.head = head;
 
-    // Snout
-    const snout = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.4, 8), whiteMat);
+    // Snout (positioned in root space matching head height 1.8)
+    const snout = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.42, 12), whiteMat);
     snout.rotation.x = Math.PI / 2;
     snout.position.set(0, 1.72, 0.5);
-    head.add(snout);
+    root.add(snout);
 
     // Nose tip
-    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.06, 6, 6), darkMat);
-    nose.position.set(0, 1.72, 0.7);
-    head.add(nose);
+    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.065, 10, 10), darkMat);
+    nose.position.set(0, 1.72, 0.71);
+    root.add(nose);
 
     // Pointed Ears
     [-0.26, 0.26].forEach(x => {

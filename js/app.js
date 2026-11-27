@@ -10,6 +10,7 @@ class AdventApp {
       name: "",
       avatar: "⭐",
       color: "#3b82f6",
+      hat: "santa",
       completedDays: [],
       xp: 0
     };
@@ -84,12 +85,13 @@ class AdventApp {
     }
   }
 
-  loadStudentProfile(name) {
+  loadStudentProfile(name, overrides = null) {
     const key = `advent_6l_profile_${name.trim().toLowerCase()}`;
     let profileData = {
       name: name.trim(),
       avatar: "🦊",
       color: "#3b82f6",
+      hat: "santa",
       completedDays: [],
       xp: 0
     };
@@ -97,12 +99,21 @@ class AdventApp {
     try {
       const local = localStorage.getItem(key);
       if (local) {
-        profileData = JSON.parse(local);
+        profileData = { ...profileData, ...JSON.parse(local) };
       }
     } catch (e) {}
 
+    if (overrides) {
+      if (overrides.avatar) profileData.avatar = overrides.avatar;
+      if (overrides.color) profileData.color = overrides.color;
+      if (overrides.hat) profileData.hat = overrides.hat;
+    }
+
     this.studentProfile = profileData;
     localStorage.setItem("advent_6l_active_student", this.studentProfile.name);
+    if (overrides) {
+      this.saveStudentProfile(true);
+    }
 
     // Also fetch from server API if online, and auto-restore if Render slept & reset its disk
     fetch(`/api/profile?name=${encodeURIComponent(this.studentProfile.name)}`)
@@ -548,26 +559,70 @@ class AdventApp {
       });
     });
 
+    // Avatar, Hat & Color selector chips in Login Modal
+    let selectedAvatar = this.studentProfile.avatar || "🦊";
+    let selectedColor = this.studentProfile.color || "#3b82f6";
+    let selectedHat = this.studentProfile.hat || "santa";
+
+    const syncAppearanceModal = () => {
+      selectedAvatar = this.studentProfile.avatar || "🦊";
+      selectedColor = this.studentProfile.color || "#3b82f6";
+      selectedHat = this.studentProfile.hat || "santa";
+
+      document.querySelectorAll(".avatar-chip").forEach(c => {
+        c.classList.toggle("active", c.getAttribute("data-avatar") === selectedAvatar);
+      });
+      document.querySelectorAll(".hat-chip").forEach(c => {
+        c.classList.toggle("active", c.getAttribute("data-hat") === selectedHat);
+      });
+      document.querySelectorAll(".color-swatch").forEach(c => {
+        c.classList.toggle("active", c.getAttribute("data-color") === selectedColor);
+      });
+    };
+
     // Student Profile Change Button
     const studentBtn = document.getElementById("btn-student-profile");
     if (studentBtn) {
       studentBtn.addEventListener("click", () => {
         document.getElementById("student-name-input").value = this.studentProfile.name || "";
+        syncAppearanceModal();
         this.showLoginModal();
       });
     }
 
-    // Avatar selector chips in Login Modal
-    let selectedAvatar = "🦊";
-    let selectedColor = "#3b82f6";
     document.querySelectorAll(".avatar-chip").forEach(chip => {
       chip.addEventListener("click", () => {
         document.querySelectorAll(".avatar-chip").forEach(c => c.classList.remove("active"));
         chip.classList.add("active");
         selectedAvatar = chip.getAttribute("data-avatar");
-        selectedColor = chip.getAttribute("data-color") || "#3b82f6";
       });
     });
+
+    document.querySelectorAll(".hat-chip").forEach(chip => {
+      chip.addEventListener("click", () => {
+        document.querySelectorAll(".hat-chip").forEach(c => c.classList.remove("active"));
+        chip.classList.add("active");
+        selectedHat = chip.getAttribute("data-hat") || "santa";
+      });
+    });
+
+    document.querySelectorAll(".color-swatch").forEach(swatch => {
+      swatch.addEventListener("click", () => {
+        document.querySelectorAll(".color-swatch").forEach(c => c.classList.remove("active"));
+        swatch.classList.add("active");
+        selectedColor = swatch.getAttribute("data-color") || "#3b82f6";
+      });
+    });
+
+    // Auto-start festive New Year background music on first user interaction
+    const autoStartMusicOnce = () => {
+      if (window.holidayAudio && window.holidayAudio.tryAutoStartMusic()) {
+        const musicBtn = document.getElementById("btn-music");
+        if (musicBtn) musicBtn.innerHTML = "<span>🎵 Мелодія: Грає</span>";
+      }
+      document.removeEventListener("pointerdown", autoStartMusicOnce);
+    };
+    document.addEventListener("pointerdown", autoStartMusicOnce, { once: true });
 
     // Save Student Login
     const saveLoginBtn = document.getElementById("btn-save-login");
@@ -578,9 +633,15 @@ class AdventApp {
         alert("Будь ласка, введи своє ім'я або прізвище!");
         return;
       }
-      this.studentProfile.avatar = selectedAvatar;
-      this.studentProfile.color = selectedColor;
-      this.loadStudentProfile(name);
+      this.loadStudentProfile(name, {
+        avatar: selectedAvatar,
+        color: selectedColor,
+        hat: selectedHat
+      });
+      if (window.holidayAudio && window.holidayAudio.tryAutoStartMusic()) {
+        const musicBtn = document.getElementById("btn-music");
+        if (musicBtn) musicBtn.innerHTML = "<span>🎵 Мелодія: Грає</span>";
+      }
     };
     if (saveLoginBtn) {
       saveLoginBtn.addEventListener("click", submitLogin);

@@ -27,16 +27,13 @@ class ClassMultiplayer {
   }
 
   updateProfile(profile) {
-    const oldAvatar = this.profile ? this.profile.avatar : null;
-    this.profile = profile;
+    this.profile = { ...profile };
 
-    // Rebuild local 3D avatar if avatar model changed!
-    if (this.localPlayerMesh && oldAvatar && oldAvatar !== profile.avatar) {
+    // Always rebuild local 3D avatar so avatar, hat, or color changes take effect immediately
+    if (this.localPlayerMesh) {
       const curX = this.localPlayerMesh.position.x;
       const curZ = this.localPlayerMesh.position.z;
       this.setupLocalPlayer(curX, curZ);
-    } else if (this.localPlayerMesh) {
-      this.updateNameSprite(this.localPlayerMesh.userData.sprite, this.profile.name, this.profile.avatar, this.profile.completedDays.length);
     }
 
     if (this.isConnected && this.ws) {
@@ -45,6 +42,7 @@ class ClassMultiplayer {
         name: this.profile.name,
         avatar: this.profile.avatar,
         color: this.profile.color,
+        hat: this.profile.hat || 'santa',
         completedCount: this.profile.completedDays.length
       });
     }
@@ -86,6 +84,7 @@ class ClassMultiplayer {
           name: this.profile.name,
           avatar: this.profile.avatar,
           color: this.profile.color || '#3b82f6',
+          hat: this.profile.hat || 'santa',
           completedCount: this.profile.completedDays.length
         });
       };
@@ -202,12 +201,12 @@ class ClassMultiplayer {
 
   // Create 3D Avatar with floating billboard Name Badge
   // Uses Character3DFactory to build the REAL chosen animal character
-  createPlayer3DMesh(name, avatar, colorHex, initialX, initialZ) {
+  createPlayer3DMesh(name, avatar, colorHex, initialX, initialZ, hat = 'santa') {
     const group = new THREE.Group();
 
-    // 1. Build the actual character model (fox, cat, bear, etc.)
+    // 1. Build the actual character model (fox, cat, bear, etc.) with chosen hat & color
     const charRoot = window.Character3DFactory
-      ? window.Character3DFactory.create(avatar, colorHex)
+      ? window.Character3DFactory.create(avatar, colorHex, hat)
       : this._buildFallbackChar(colorHex);
 
     group.add(charRoot);
@@ -324,7 +323,7 @@ class ClassMultiplayer {
       colorHex = parseInt(p.color.replace('#', ''), 16);
     }
 
-    const mesh = this.createPlayer3DMesh(p.name, p.avatar, colorHex, p.x || 0, p.z || 12);
+    const mesh = this.createPlayer3DMesh(p.name, p.avatar, colorHex, p.x || 0, p.z || 12, p.hat || 'santa');
     this.scene3D.scene.add(mesh);
 
     this.remotePlayers.set(p.id, {
@@ -473,7 +472,8 @@ class ClassMultiplayer {
       this.profile.avatar,
       colorHex,
       initialX,
-      initialZ
+      initialZ,
+      this.profile.hat || 'santa'
     );
     this.scene3D.scene.add(this.localPlayerMesh);
 

@@ -221,6 +221,7 @@ function broadcastRoster() {
       name: c.name,
       avatar: c.avatar,
       color: c.color,
+      hat: c.hat || 'santa',
       x: c.x,
       z: c.z,
       completedCount: c.completedCount
@@ -246,6 +247,7 @@ function handleClientMessage(client, msg) {
       client.name = newName;
       client.avatar = msg.avatar || '⭐';
       client.color = msg.color || '#3b82f6';
+      client.hat = msg.hat || 'santa';
       client.x = typeof msg.x === 'number' ? msg.x : (Math.random() - 0.5) * 16;
       client.z = typeof msg.z === 'number' ? msg.z : 12 + (Math.random() - 0.5) * 8;
       client.completedCount = msg.completedCount || 0;
@@ -259,6 +261,7 @@ function handleClientMessage(client, msg) {
           name: c.name,
           avatar: c.avatar,
           color: c.color,
+          hat: c.hat || 'santa',
           x: c.x,
           z: c.z,
           completedCount: c.completedCount
@@ -273,6 +276,7 @@ function handleClientMessage(client, msg) {
           name: client.name,
           avatar: client.avatar,
           color: client.color,
+          hat: client.hat || 'santa',
           x: client.x,
           z: client.z,
           completedCount: client.completedCount

@@ -12,11 +12,14 @@ class HolidayAudio {
     this.musicTimer = null;
     this.currentNoteIndex = 0;
 
-    // Load sound settings from localStorage
+    // Load sound & music preferences from localStorage
     const savedSound = localStorage.getItem("advent_sound_enabled");
     if (savedSound !== null) {
       this.soundEnabled = savedSound === "true";
     }
+    const savedMusic = localStorage.getItem("advent_music_enabled");
+    this.musicAutoStart = savedMusic === null ? true : savedMusic === "true";
+    this.currentTrackIndex = 0;
   }
 
   initContext() {
@@ -162,20 +165,33 @@ class HolidayAudio {
     });
   }
 
-  // Toggle Background Jingle Bells Melody
+  // Toggle Background New Year Music
   toggleMusic() {
     if (this.musicPlaying) {
       this.stopMusic();
+      localStorage.setItem("advent_music_enabled", "false");
+      this.musicAutoStart = false;
       return false;
     } else {
+      localStorage.setItem("advent_music_enabled", "true");
+      this.musicAutoStart = true;
       this.startMusic();
       return true;
     }
   }
 
+  tryAutoStartMusic() {
+    if (this.musicAutoStart && this.soundEnabled && !this.musicPlaying) {
+      this.startMusic();
+      return true;
+    }
+    return this.musicPlaying;
+  }
+
   startMusic() {
     this.initContext();
     if (!this.ctx) return;
+    if (this.musicPlaying) return;
     this.musicPlaying = true;
     this.musicEnabled = true;
     this.playNextJingleNote();
@@ -196,43 +212,101 @@ class HolidayAudio {
       return;
     }
 
-    // Classic Jingle Bells Melody notes (E5, G5, C5, D5, etc.) and beat durations (in ms)
-    const melody = [
-      { f: 659.25, d: 250 }, { f: 659.25, d: 250 }, { f: 659.25, d: 500 }, // Jingle bells
-      { f: 659.25, d: 250 }, { f: 659.25, d: 250 }, { f: 659.25, d: 500 }, // Jingle bells
-      { f: 659.25, d: 250 }, { f: 783.99, d: 250 }, { f: 523.25, d: 350 }, { f: 587.33, d: 150 }, // Jingle all the
-      { f: 659.25, d: 800 }, // way!
-      { f: 698.46, d: 250 }, { f: 698.46, d: 250 }, { f: 698.46, d: 350 }, { f: 698.46, d: 150 }, // Oh what fun it
-      { f: 698.46, d: 250 }, { f: 659.25, d: 250 }, { f: 659.25, d: 250 }, { f: 659.25, d: 250 }, // is to ride in a
-      { f: 659.25, d: 250 }, { f: 587.33, d: 250 }, { f: 587.33, d: 250 }, { f: 659.25, d: 250 }, // one horse open
-      { f: 587.33, d: 500 }, { f: 783.99, d: 500 } // sleigh!
+    // Festive New Year Playlist: Shchedryk (Carol of the Bells) + Jingle Bells + We Wish You a Merry Christmas
+    const tracks = [
+      // 1. Щедрик (Carol of the Bells)
+      [
+        { f: 493.88, b: 164.81, d: 240 }, { f: 466.16, b: 0, d: 120 }, { f: 493.88, b: 0, d: 120 }, { f: 392.00, b: 196.00, d: 240 },
+        { f: 493.88, b: 164.81, d: 240 }, { f: 466.16, b: 0, d: 120 }, { f: 493.88, b: 0, d: 120 }, { f: 392.00, b: 196.00, d: 240 },
+        { f: 493.88, b: 146.83, d: 240 }, { f: 466.16, b: 0, d: 120 }, { f: 493.88, b: 0, d: 120 }, { f: 392.00, b: 196.00, d: 240 },
+        { f: 493.88, b: 130.81, d: 240 }, { f: 466.16, b: 0, d: 120 }, { f: 493.88, b: 0, d: 120 }, { f: 392.00, b: 196.00, d: 240 },
+        { f: 659.25, b: 164.81, d: 240 }, { f: 587.33, b: 0, d: 120 }, { f: 659.25, b: 0, d: 120 }, { f: 493.88, b: 196.00, d: 240 },
+        { f: 659.25, b: 146.83, d: 240 }, { f: 587.33, b: 0, d: 120 }, { f: 659.25, b: 0, d: 120 }, { f: 493.88, b: 196.00, d: 240 },
+        { f: 783.99, b: 130.81, d: 240 }, { f: 739.99, b: 0, d: 120 }, { f: 659.25, b: 0, d: 120 }, { f: 587.33, b: 146.83, d: 240 },
+        { f: 659.25, b: 164.81, d: 240 }, { f: 587.33, b: 0, d: 120 }, { f: 493.88, b: 0, d: 120 }, { f: 392.00, b: 164.81, d: 420 }
+      ],
+      // 2. Jingle Bells
+      [
+        { f: 659.25, b: 261.63, d: 240 }, { f: 659.25, b: 0, d: 240 }, { f: 659.25, b: 196.00, d: 460 },
+        { f: 659.25, b: 261.63, d: 240 }, { f: 659.25, b: 0, d: 240 }, { f: 659.25, b: 196.00, d: 460 },
+        { f: 659.25, b: 261.63, d: 240 }, { f: 783.99, b: 0, d: 240 }, { f: 523.25, b: 196.00, d: 340 }, { f: 587.33, b: 0, d: 140 },
+        { f: 659.25, b: 261.63, d: 760 },
+        { f: 698.46, b: 174.61, d: 240 }, { f: 698.46, b: 0, d: 240 }, { f: 698.46, b: 220.00, d: 340 }, { f: 698.46, b: 0, d: 140 },
+        { f: 698.46, b: 261.63, d: 240 }, { f: 659.25, b: 0, d: 240 }, { f: 659.25, b: 196.00, d: 240 }, { f: 659.25, b: 0, d: 240 },
+        { f: 659.25, b: 196.00, d: 240 }, { f: 587.33, b: 0, d: 240 }, { f: 587.33, b: 146.83, d: 240 }, { f: 659.25, b: 0, d: 240 },
+        { f: 587.33, b: 196.00, d: 460 }, { f: 783.99, b: 196.00, d: 480 }
+      ],
+      // 3. We Wish You a Merry Christmas
+      [
+        { f: 392.00, b: 196.00, d: 280 }, { f: 523.25, b: 261.63, d: 280 }, { f: 523.25, b: 0, d: 140 }, { f: 587.33, b: 0, d: 140 }, { f: 523.25, b: 0, d: 140 }, { f: 493.88, b: 0, d: 140 },
+        { f: 440.00, b: 220.00, d: 280 }, { f: 440.00, b: 0, d: 280 }, { f: 440.00, b: 174.61, d: 280 },
+        { f: 587.33, b: 146.83, d: 280 }, { f: 587.33, b: 0, d: 140 }, { f: 659.25, b: 0, d: 140 }, { f: 587.33, b: 0, d: 140 }, { f: 523.25, b: 0, d: 140 },
+        { f: 493.88, b: 196.00, d: 280 }, { f: 392.00, b: 0, d: 280 }, { f: 392.00, b: 196.00, d: 280 },
+        { f: 659.25, b: 261.63, d: 280 }, { f: 659.25, b: 0, d: 140 }, { f: 698.46, b: 0, d: 140 }, { f: 659.25, b: 0, d: 140 }, { f: 587.33, b: 0, d: 140 },
+        { f: 523.25, b: 220.00, d: 280 }, { f: 440.00, b: 0, d: 280 }, { f: 392.00, b: 174.61, d: 140 }, { f: 392.00, b: 0, d: 140 },
+        { f: 440.00, b: 146.83, d: 280 }, { f: 587.33, b: 196.00, d: 280 }, { f: 493.88, b: 0, d: 280 },
+        { f: 523.25, b: 261.63, d: 620 }
+      ]
     ];
 
-    const note = melody[this.currentNoteIndex];
+    const track = tracks[this.currentTrackIndex];
+    const note = track[this.currentNoteIndex];
     const now = this.ctx.currentTime;
-
-    const osc = this.ctx.createOscillator();
-    const gain = this.ctx.createGain();
-
-    // Use gentle bell-like organ timbre
-    osc.type = "sine";
-    osc.frequency.setValueAtTime(note.f, now);
-
     const durSec = note.d / 1000;
+
+    // Lead celesta / music-box tone (sine + soft harmonic overtone)
+    const osc = this.ctx.createOscillator();
+    const oscHarm = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    const gainHarm = this.ctx.createGain();
+
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(note.f, now);
+    oscHarm.type = "sine";
+    oscHarm.frequency.setValueAtTime(note.f * 2, now);
+
     gain.gain.setValueAtTime(0.001, now);
-    gain.gain.linearRampToValueAtTime(0.09, now + 0.02);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + durSec * 0.95);
+    gain.gain.linearRampToValueAtTime(0.075, now + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + durSec * 1.15);
+
+    gainHarm.gain.setValueAtTime(0.001, now);
+    gainHarm.gain.linearRampToValueAtTime(0.02, now + 0.015);
+    gainHarm.gain.exponentialRampToValueAtTime(0.0001, now + durSec * 0.7);
 
     osc.connect(gain);
+    oscHarm.connect(gainHarm);
     gain.connect(this.ctx.destination);
+    gainHarm.connect(this.ctx.destination);
 
     osc.start(now);
-    osc.stop(now + durSec);
+    oscHarm.start(now);
+    osc.stop(now + durSec * 1.2);
+    oscHarm.stop(now + durSec * 0.8);
 
-    this.currentNoteIndex = (this.currentNoteIndex + 1) % melody.length;
+    // Warm soft bass accompaniment on downbeats
+    if (note.b && note.b > 0) {
+      const bassOsc = this.ctx.createOscillator();
+      const bassGain = this.ctx.createGain();
+      bassOsc.type = "sine";
+      bassOsc.frequency.setValueAtTime(note.b, now);
+      bassGain.gain.setValueAtTime(0.001, now);
+      bassGain.gain.linearRampToValueAtTime(0.045, now + 0.03);
+      bassGain.gain.exponentialRampToValueAtTime(0.0001, now + durSec * 1.6);
+      bassOsc.connect(bassGain);
+      bassGain.connect(this.ctx.destination);
+      bassOsc.start(now);
+      bassOsc.stop(now + durSec * 1.65);
+    }
+
+    this.currentNoteIndex++;
+    if (this.currentNoteIndex >= track.length) {
+      this.currentNoteIndex = 0;
+      this.currentTrackIndex = (this.currentTrackIndex + 1) % tracks.length;
+    }
+
     this.musicTimer = setTimeout(() => {
       this.playNextJingleNote();
-    }, note.d + 30);
+    }, note.d + 25);
   }
 }
 
