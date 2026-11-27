@@ -214,20 +214,28 @@ function broadcast(messageObj, excludeSocket = null) {
 }
 
 function broadcastRoster() {
-  const roster = [];
-  for (const [, c] of clients) {
-    roster.push({
-      id: c.id,
-      name: c.name,
-      avatar: c.avatar,
-      color: c.color,
-      hat: c.hat || 'santa',
-      x: c.x,
-      z: c.z,
-      completedCount: c.completedCount
-    });
+  // Send each client a roster that excludes themselves (by id AND name)
+  for (const [sock, self] of clients) {
+    const roster = [];
+    const seenNames = new Set([self.name ? self.name.trim().toLowerCase() : null]);
+    for (const [, c] of clients) {
+      if (c.id === self.id) continue; // skip self
+      const nLow = (c.name || '').trim().toLowerCase();
+      if (!nLow || seenNames.has(nLow)) continue; // skip duplicates by name
+      seenNames.add(nLow);
+      roster.push({
+        id: c.id,
+        name: c.name,
+        avatar: c.avatar,
+        color: c.color,
+        hat: c.hat || 'santa',
+        x: c.x,
+        z: c.z,
+        completedCount: c.completedCount
+      });
+    }
+    sendFrame(sock, 0x1, JSON.stringify({ type: 'roster', players: roster }));
   }
-  broadcast({ type: 'roster', players: roster });
 }
 
 function handleClientMessage(client, msg) {
@@ -252,20 +260,22 @@ function handleClientMessage(client, msg) {
       client.z = typeof msg.z === 'number' ? msg.z : 12 + (Math.random() - 0.5) * 8;
       client.completedCount = msg.completedCount || 0;
 
-      // Welcome player with current list
+      // Welcome player with current list (exclude self)
       sendWS(client, {
         type: 'welcome',
         yourId: client.id,
-        players: Array.from(clients.values()).map(c => ({
-          id: c.id,
-          name: c.name,
-          avatar: c.avatar,
-          color: c.color,
-          hat: c.hat || 'santa',
-          x: c.x,
-          z: c.z,
-          completedCount: c.completedCount
-        }))
+        players: Array.from(clients.values())
+          .filter(c => c.id !== client.id)
+          .map(c => ({
+            id: c.id,
+            name: c.name,
+            avatar: c.avatar,
+            color: c.color,
+            hat: c.hat || 'santa',
+            x: c.x,
+            z: c.z,
+            completedCount: c.completedCount
+          }))
       });
 
       // Announce to others

@@ -540,6 +540,8 @@ class ClassMultiplayer {
 
   notifyRoster(rosterList) {
     if (this.onRosterChange) {
+      // rosterList from server is already deduplicated per-client (server excludes self)
+      // But we still deduplicate by name on client just in case
       const rawList = rosterList || Array.from(this.remotePlayers.values()).map(p => ({
         id: p.id,
         name: p.name,
@@ -548,22 +550,30 @@ class ClassMultiplayer {
       }));
 
       const myNameLower = (this.profile.name || '').trim().toLowerCase();
-      const seenNames = new Set([myNameLower]);
+      const seenNames = new Set();
+      if (myNameLower) seenNames.add(myNameLower);
       const list = [];
 
-      // Add local player first
+      // Add local player first (always "Ти")
       list.push({
         id: 'me',
         name: this.profile.name + ' (Ти)',
         avatar: this.profile.avatar,
-        completedCount: this.profile.completedDays.length
+        completedCount: (this.profile.completedDays || []).length
       });
 
-      // Add unique remote players (exclude self by id or name)
+      // Add unique remote players (exclude self by any ID or name match)
       rawList.forEach(p => {
-        if (!p || p.id === this.myId || p.id === 'me') return;
+        if (!p) return;
+        // Skip if it is us
+        if (this.myId && p.id === this.myId) return;
+        if (p.id === 'me') return;
         const n = (p.name || '').trim().toLowerCase();
+        // Skip empty or duplicate names
         if (!n || seenNames.has(n)) return;
+        // Skip if the name without " (Ти)" matches our name
+        const plainN = n.replace(/\s*\(ти\)\s*$/i, '').trim();
+        if (plainN === myNameLower) return;
         seenNames.add(n);
         list.push(p);
       });
