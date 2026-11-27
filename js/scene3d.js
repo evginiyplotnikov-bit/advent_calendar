@@ -23,6 +23,8 @@ class AdventScene3D {
     this.fairyLights = [];
     this.starMesh = null;
     this.snowmanArms = [];
+    this.villageNPCs = [];
+    this.chimneySmokes = [];
 
     this.isNightMode = true; // default cozy holiday twilight
     this.ambientLight = null;
@@ -80,6 +82,8 @@ class AdventScene3D {
     this.createChristmasTree();
     this.createSnowman();
     this.createPineForest();
+    this.createWinterVillage();
+    this.createVillageNPCs();
     this.createSnowParticles();
 
     // 7. Create 31 Gift Boxes
@@ -401,6 +405,253 @@ class AdventScene3D {
       g.position.set(p.x, 0, p.z);
       this.scene.add(g);
     });
+  }
+
+  createWinterVillage() {
+    // 6 Cozy Festive Houses arranged around the winter plaza
+    const houses = [
+      { x: -15, z: -15, rotY: 0.45, wallColor: 0xb91c1c, roofColor: 0x334155, scale: 1.15 }, // Резиденція Миколая
+      { x: 15, z: -15, rotY: -0.45, wallColor: 0x15803d, roofColor: 0x475569, scale: 1.1 },  // Майстерня ельфів
+      { x: -29, z: -3, rotY: 1.25, wallColor: 0xd97706, roofColor: 0x3f3f46, scale: 1.0 },   // Снігова пекарня
+      { x: 28, z: -4, rotY: -1.25, wallColor: 0x1d4ed8, roofColor: 0x1e293b, scale: 1.05 },  // Шкільний будиночок 6-Л
+      { x: -8, z: -26, rotY: 0.2, wallColor: 0x9333ea, roofColor: 0x312e81, scale: 0.95 },   // Будиночок казок
+      { x: 9, z: -26, rotY: -0.2, wallColor: 0x0f766e, roofColor: 0x1e293b, scale: 0.95 }    // Хатинка лісника
+    ];
+
+    houses.forEach(h => {
+      const house = this.buildCozyHouse(h.wallColor, h.roofColor, h.scale);
+      house.position.set(h.x, 0, h.z);
+      house.rotation.y = h.rotY;
+      this.scene.add(house);
+    });
+
+    // Festive glowing street lamps along the village paths
+    const lampPositions = [
+      { x: -9, z: -9 }, { x: 9, z: -9 },
+      { x: -21, z: -6 }, { x: 21, z: -6 },
+      { x: -16, z: 3 }, { x: 16, z: 3 },
+      { x: -24, z: 22 }, { x: 20, z: 24 }
+    ];
+    lampPositions.forEach(lp => {
+      const lamp = this.createStreetLamp();
+      lamp.position.set(lp.x, 0, lp.z);
+      this.scene.add(lamp);
+    });
+  }
+
+  buildCozyHouse(wallColor, roofColor, scale = 1) {
+    const group = new THREE.Group();
+
+    const wallMat = new THREE.MeshStandardMaterial({ color: wallColor, roughness: 0.8 });
+    const woodMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.9 });
+    const roofMat = new THREE.MeshStandardMaterial({ color: roofColor, roughness: 0.85 });
+    const snowMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.9 });
+    const windowMat = new THREE.MeshStandardMaterial({
+      color: 0xfef08a,
+      emissive: 0xf59e0b,
+      emissiveIntensity: 1.3,
+      roughness: 0.2
+    });
+
+    // Foundation
+    const base = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.4, 5.4), new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.9 }));
+    base.position.y = 0.2;
+    base.receiveShadow = true;
+    group.add(base);
+
+    // Main Walls
+    const walls = new THREE.Mesh(new THREE.BoxGeometry(5.8, 3.6, 4.8), wallMat);
+    walls.position.y = 2.2;
+    walls.castShadow = true;
+    walls.receiveShadow = true;
+    group.add(walls);
+
+    // Wooden corner beams
+    [[-2.9, -2.4], [2.9, -2.4], [-2.9, 2.4], [2.9, 2.4]].forEach(([bx, bz]) => {
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(0.28, 3.7, 0.28), woodMat);
+      beam.position.set(bx, 2.2, bz);
+      group.add(beam);
+    });
+
+    // Pitched Roof (4-sided pyramid/cone rotated 45 deg)
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(4.6, 2.8, 4), roofMat);
+    roof.position.y = 5.3;
+    roof.rotation.y = Math.PI / 4;
+    roof.castShadow = true;
+    group.add(roof);
+
+    // Snow cap on roof
+    const roofSnow = new THREE.Mesh(new THREE.ConeGeometry(4.75, 2.6, 4), snowMat);
+    roofSnow.position.y = 5.48;
+    roofSnow.rotation.y = Math.PI / 4;
+    group.add(roofSnow);
+
+    // Chimney
+    const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.8, 2.2, 0.8), new THREE.MeshStandardMaterial({ color: 0x7f1d1d, roughness: 0.85 }));
+    chimney.position.set(1.4, 5.5, -0.6);
+    chimney.castShadow = true;
+    group.add(chimney);
+
+    // Chimney smoke puffs
+    for (let s = 0; s < 3; s++) {
+      const puff = new THREE.Mesh(
+        new THREE.SphereGeometry(0.28 + s * 0.08, 8, 8),
+        new THREE.MeshBasicMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.55 - s * 0.12 })
+      );
+      puff.position.set(1.4, 6.8 + s * 0.7, -0.6);
+      group.add(puff);
+      this.chimneySmokes.push({
+        mesh: puff,
+        baseY: 6.7,
+        offset: s * 0.85 + Math.random() * 2
+      });
+    }
+
+    // Front Door
+    const door = new THREE.Mesh(new THREE.BoxGeometry(1.1, 2.1, 0.16), woodMat);
+    door.position.set(0, 1.45, 2.42);
+    group.add(door);
+
+    // Christmas Wreath on Door
+    const wreath = new THREE.Mesh(
+      new THREE.TorusGeometry(0.32, 0.08, 8, 14),
+      new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.6 })
+    );
+    wreath.position.set(0, 1.85, 2.52);
+    group.add(wreath);
+
+    // Glowing Windows (Front, Left, Right)
+    [-1.7, 1.7].forEach(wx => {
+      const win = new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.0, 0.14), windowMat);
+      win.position.set(wx, 2.3, 2.42);
+      group.add(win);
+    });
+    [-2.92, 2.92].forEach(wx => {
+      const sideWin = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.0, 1.2), windowMat);
+      sideWin.position.set(wx, 2.3, 0);
+      group.add(sideWin);
+    });
+
+    // Warm Porch Lantern
+    const lantern = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), windowMat);
+    lantern.position.set(0.8, 2.45, 2.65);
+    group.add(lantern);
+
+    group.scale.set(scale, scale, scale);
+    return group;
+  }
+
+  createStreetLamp() {
+    const lamp = new THREE.Group();
+    const poleMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.6, roughness: 0.4 });
+    const glowMat = new THREE.MeshStandardMaterial({
+      color: 0xfef08a,
+      emissive: 0xfbbf24,
+      emissiveIntensity: 1.8
+    });
+
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 0.4, 8), poleMat);
+    base.position.y = 0.2;
+    lamp.add(base);
+
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 3.8, 8), poleMat);
+    pole.position.y = 2.1;
+    pole.castShadow = true;
+    lamp.add(pole);
+
+    const globe = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 10), glowMat);
+    globe.position.y = 4.15;
+    lamp.add(globe);
+
+    const cap = new THREE.Mesh(new THREE.ConeGeometry(0.36, 0.25, 8), poleMat);
+    cap.position.y = 4.42;
+    lamp.add(cap);
+
+    return lamp;
+  }
+
+  createVillageNPCs() {
+    const npcConfigs = [
+      {
+        name: "Олень Рудольф", avatar: "🦌", color: 0xef4444,
+        waypoints: [{ x: -10, z: -10 }, { x: 10, z: -10 }, { x: 14, z: -4 }, { x: -14, z: -4 }]
+      },
+      {
+        name: "Пінгвін Поштар", avatar: "🐧", color: 0x06b6d4,
+        waypoints: [{ x: -22, z: 2 }, { x: -18, z: -8 }, { x: -10, z: -13 }, { x: -17, z: 6 }]
+      },
+      {
+        name: "Ведмедик Пекар", avatar: "🐻", color: 0xf59e0b,
+        waypoints: [{ x: -25, z: -1 }, { x: -22, z: -10 }, { x: -12, z: -12 }, { x: -20, z: 0 }]
+      },
+      {
+        name: "Лисичка Казкарка", avatar: "🦊", color: 0xf97316,
+        waypoints: [{ x: 12, z: -11 }, { x: 22, z: -5 }, { x: 20, z: 4 }, { x: 8, z: -7 }]
+      },
+      {
+        name: "Сова Професор", avatar: "🦉", color: 0x8b5cf6,
+        waypoints: [{ x: 23, z: -3 }, { x: 17, z: -13 }, { x: 5, z: -18 }, { x: 18, z: 1 }]
+      },
+      {
+        name: "Котик Мурчик", avatar: "🐱", color: 0xec4899,
+        waypoints: [{ x: -6, z: -20 }, { x: 6, z: -20 }, { x: 12, z: -14 }, { x: -12, z: -14 }]
+      }
+    ];
+
+    npcConfigs.forEach((cfg, idx) => {
+      const group = new THREE.Group();
+      const charModel = window.Character3DFactory
+        ? window.Character3DFactory.create(cfg.avatar, cfg.color)
+        : new THREE.Mesh(new THREE.SphereGeometry(0.6, 10, 10), new THREE.MeshStandardMaterial({ color: cfg.color }));
+
+      group.add(charModel);
+
+      // Cute floating badge above NPC
+      const badge = this.createNPCBadge(cfg.name, cfg.avatar);
+      badge.position.y = 3.6;
+      group.add(badge);
+
+      const start = cfg.waypoints[0];
+      group.position.set(start.x, 0, start.z);
+      this.scene.add(group);
+
+      this.villageNPCs.push({
+        group,
+        animParts: (charModel.userData && charModel.userData.animParts) ? charModel.userData.animParts : { legs: [], arms: [], tail: null },
+        waypoints: cfg.waypoints,
+        wpIndex: 1,
+        speed: 0.045 + (idx % 3) * 0.01,
+        walkPhase: Math.random() * Math.PI * 2,
+        pauseTimer: 0
+      });
+    });
+  }
+
+  createNPCBadge(name, avatar) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 460;
+    canvas.height = 100;
+    const ctx = canvas.getContext('2d');
+
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+    ctx.beginPath();
+    ctx.roundRect(10, 14, 440, 72, 36);
+    ctx.fill();
+
+    ctx.strokeStyle = 'rgba(253, 224, 71, 0.65)';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    ctx.fillStyle = '#fef08a';
+    ctx.font = 'bold 30px "Montserrat", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`${avatar} ${name}`, 230, 52);
+
+    const texture = new THREE.CanvasTexture(canvas);
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true }));
+    sprite.scale.set(4.0, 0.88, 1);
+    return sprite;
   }
 
   createSnowParticles() {
@@ -911,6 +1162,65 @@ class AdventScene3D {
       const bob = Math.sin(elapsedTime * 2 + box.bobOffset) * 0.12;
       box.group.position.y += (box.targetY + bob - box.group.position.y) * 0.1;
     });
+
+    // 6.5. Chimney smoke puffs rising
+    if (this.chimneySmokes && this.chimneySmokes.length > 0) {
+      this.chimneySmokes.forEach(s => {
+        const cycle = (elapsedTime * 0.45 + s.offset) % 2.4;
+        s.mesh.position.y = s.baseY + cycle;
+        s.mesh.position.x = 1.4 + Math.sin(elapsedTime * 1.5 + s.offset) * 0.22;
+        const scale = 0.8 + cycle * 0.45;
+        s.mesh.scale.set(scale, scale, scale);
+        s.mesh.material.opacity = Math.max(0, 0.55 * (1 - cycle / 2.4));
+      });
+    }
+
+    // 6.8. Village NPCs walking around the houses
+    if (this.villageNPCs && this.villageNPCs.length > 0) {
+      this.villageNPCs.forEach(npc => {
+        if (npc.pauseTimer > 0) {
+          npc.pauseTimer -= 1;
+          npc.group.position.y = 0;
+          if (npc.animParts.legs) {
+            npc.animParts.legs.forEach(l => { l.rotation.x *= 0.85; });
+          }
+          if (npc.animParts.tail) {
+            npc.animParts.tail.rotation.y = Math.sin(elapsedTime * 2) * 0.25;
+          }
+          return;
+        }
+
+        const target = npc.waypoints[npc.wpIndex];
+        const dx = target.x - npc.group.position.x;
+        const dz = target.z - npc.group.position.z;
+        const dist = Math.hypot(dx, dz);
+
+        if (dist < 0.35) {
+          npc.wpIndex = (npc.wpIndex + 1) % npc.waypoints.length;
+          npc.pauseTimer = 45 + Math.floor(Math.random() * 60);
+        } else {
+          npc.group.position.x += (dx / dist) * npc.speed;
+          npc.group.position.z += (dz / dist) * npc.speed;
+          npc.group.rotation.y = Math.atan2(dx, dz);
+
+          npc.walkPhase += 0.16;
+          npc.group.position.y = Math.abs(Math.sin(npc.walkPhase)) * 0.16;
+
+          const ap = npc.animParts;
+          if (ap.legs && ap.legs.length >= 2) {
+            ap.legs[0].rotation.x = Math.sin(npc.walkPhase * 2) * 0.55;
+            ap.legs[1].rotation.x = -Math.sin(npc.walkPhase * 2) * 0.55;
+          }
+          if (ap.arms && ap.arms.length >= 2) {
+            ap.arms[0].rotation.z = -Math.sin(npc.walkPhase * 2) * 0.3 + 0.25;
+            ap.arms[1].rotation.z = Math.sin(npc.walkPhase * 2) * 0.3 - 0.25;
+          }
+          if (ap.tail) {
+            ap.tail.rotation.y = Math.sin(npc.walkPhase * 3) * 0.5;
+          }
+        }
+      });
+    }
 
     // 7. Update multiplayer & moving classmates
     if (this.multiplayer) {

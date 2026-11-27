@@ -48,14 +48,20 @@ class AdventApp {
     // 4. Setup UI Event Listeners
     this.setupEventListeners();
 
-    // 5. Check teacher mode setting
-    const savedTeacher = localStorage.getItem("advent_6l_teacher_mode");
-    if (savedTeacher !== null) {
-      this.teacherMode = savedTeacher === "true";
-    }
+    // 5. Keep teacher mode disabled for students
+    this.teacherMode = false;
 
     // 6. Load or Request Student Profile
     this.checkStudentProfile();
+
+    // 7. Auto-sync pending progress when Render wakes up or tab becomes visible
+    setInterval(() => this.flushPendingSync(), 20000);
+    window.addEventListener("online", () => this.flushPendingSync());
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") {
+        this.flushPendingSync();
+      }
+    });
 
     // 7. Update days
     this.updateAllDaysStatus();
@@ -98,21 +104,36 @@ class AdventApp {
     this.studentProfile = profileData;
     localStorage.setItem("advent_6l_active_student", this.studentProfile.name);
 
-    // Also fetch from server API if online
+    // Also fetch from server API if online, and auto-restore if Render slept & reset its disk
     fetch(`/api/profile?name=${encodeURIComponent(this.studentProfile.name)}`)
       .then(res => res.json())
       .then(data => {
         if (data && data.profile) {
-          // Merge completed days
-          const merged = Array.from(new Set([...this.studentProfile.completedDays, ...data.profile.completedDays]));
+          const serverDays = data.profile.completedDays || [];
+          const localDays = this.studentProfile.completedDays || [];
+          const merged = Array.from(new Set([...localDays, ...serverDays]));
+          const maxXp = Math.max(this.studentProfile.xp || 0, data.profile.xp || 0);
+
+          const serverNeedsUpdate = merged.length > serverDays.length || maxXp > (data.profile.xp || 0);
           this.studentProfile.completedDays = merged;
-          this.studentProfile.xp = Math.max(this.studentProfile.xp, data.profile.xp || 0);
-          this.saveStudentProfile(false);
+          this.studentProfile.xp = maxXp;
+          this.saveStudentProfile(serverNeedsUpdate);
           this.updateStatsUI();
           this.updateAllDaysStatus();
+        } else if ((this.studentProfile.completedDays || []).length > 0 || (this.studentProfile.xp || 0) > 0) {
+          // Render woke up with empty profiles.json -> push local progress back to server!
+          this.saveStudentProfile(true);
         }
       })
-      .catch(() => {});
+      .catch(() => {
+        // Render might be sleeping/waking up - mark for background sync
+        if ((this.studentProfile.completedDays || []).length > 0) {
+          localStorage.setItem(`advent_6l_pending_sync_${this.studentProfile.name.trim().toLowerCase()}`, "1");
+        }
+      });
+
+    // Also try restoring from IndexedDB backup if localStorage had nothing
+    this.restoreFromIndexedDBIfNeeded(this.studentProfile.name);
 
     // Update UI
     this.updateStatsUI();
@@ -149,19 +170,95 @@ class AdventApp {
 
   saveStudentProfile(syncServer = true) {
     if (!this.studentProfile.name) return;
-    const key = `advent_6l_profile_${this.studentProfile.name.trim().toLowerCase()}`;
+    const normName = this.studentProfile.name.trim().toLowerCase();
+    const key = `advent_6l_profile_${normName}`;
+    const pendingKey = `advent_6l_pending_sync_${normName}`;
     try {
       localStorage.setItem(key, JSON.stringify(this.studentProfile));
       localStorage.setItem("advent_6l_active_student", this.studentProfile.name);
     } catch (e) {}
+
+    this.saveToIndexedDB(normName, this.studentProfile);
 
     if (syncServer) {
       fetch('/api/profile', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(this.studentProfile)
-      }).catch(() => {});
+      })
+        .then(res => {
+          if (res.ok) {
+            localStorage.removeItem(pendingKey);
+          } else {
+            localStorage.setItem(pendingKey, "1");
+          }
+        })
+        .catch(() => {
+          localStorage.setItem(pendingKey, "1");
+        });
     }
+  }
+
+  flushPendingSync() {
+    if (!this.studentProfile || !this.studentProfile.name) return;
+    const normName = this.studentProfile.name.trim().toLowerCase();
+    const pendingKey = `advent_6l_pending_sync_${normName}`;
+    if (localStorage.getItem(pendingKey) === "1") {
+      this.saveStudentProfile(true);
+    }
+  }
+
+  saveToIndexedDB(normName, profileData) {
+    if (!window.indexedDB) return;
+    try {
+      const req = indexedDB.open("Advent6L_DB", 1);
+      req.onupgradeneeded = (e) => {
+        const db = e.target.result;
+        if (!db.objectStoreNames.contains("profiles")) {
+          db.createObjectStore("profiles", { keyPath: "id" });
+        }
+      };
+      req.onsuccess = (e) => {
+        const db = e.target.result;
+        const tx = db.transaction("profiles", "readwrite");
+        tx.objectStore("profiles").put({ id: normName, data: profileData });
+      };
+    } catch (e) {}
+  }
+
+  restoreFromIndexedDBIfNeeded(name) {
+    if (!window.indexedDB || !name) return;
+    const normName = name.trim().toLowerCase();
+    try {
+      const req = indexedDB.open("Advent6L_DB", 1);
+      req.onupgradeneeded = (e) => {
+        const db = e.target.result;
+        if (!db.objectStoreNames.contains("profiles")) {
+          db.createObjectStore("profiles", { keyPath: "id" });
+        }
+      };
+      req.onsuccess = (e) => {
+        const db = e.target.result;
+        const tx = db.transaction("profiles", "readonly");
+        const getReq = tx.objectStore("profiles").get(normName);
+        getReq.onsuccess = () => {
+          const rec = getReq.result;
+          if (rec && rec.data) {
+            const idbDays = rec.data.completedDays || [];
+            const curDays = this.studentProfile.completedDays || [];
+            const merged = Array.from(new Set([...curDays, ...idbDays]));
+            const maxXp = Math.max(this.studentProfile.xp || 0, rec.data.xp || 0);
+            if (merged.length > curDays.length || maxXp > (this.studentProfile.xp || 0)) {
+              this.studentProfile.completedDays = merged;
+              this.studentProfile.xp = maxXp;
+              this.saveStudentProfile(true);
+              this.updateStatsUI();
+              this.updateAllDaysStatus();
+            }
+          }
+        };
+      };
+    } catch (e) {}
   }
 
   isDayUnlocked(day) {
@@ -474,17 +571,23 @@ class AdventApp {
 
     // Save Student Login
     const saveLoginBtn = document.getElementById("btn-save-login");
+    const nameInput = document.getElementById("student-name-input");
+    const submitLogin = () => {
+      const name = (nameInput.value || "").trim();
+      if (!name) {
+        alert("Будь ласка, введи своє ім'я або прізвище!");
+        return;
+      }
+      this.studentProfile.avatar = selectedAvatar;
+      this.studentProfile.color = selectedColor;
+      this.loadStudentProfile(name);
+    };
     if (saveLoginBtn) {
-      saveLoginBtn.addEventListener("click", () => {
-        const input = document.getElementById("student-name-input");
-        const name = (input.value || "").trim();
-        if (!name) {
-          alert("Будь ласка, введи своє ім'я або прізвище!");
-          return;
-        }
-        this.studentProfile.avatar = selectedAvatar;
-        this.studentProfile.color = selectedColor;
-        this.loadStudentProfile(name);
+      saveLoginBtn.addEventListener("click", submitLogin);
+    }
+    if (nameInput) {
+      nameInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") submitLogin();
       });
     }
 
