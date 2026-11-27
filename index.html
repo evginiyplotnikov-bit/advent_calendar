@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>6-Л «Майбутні зірочки» | 3D Новорічний Адвент-Календар 2026</title>
+  
+  <!-- Favicon -->
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⭐</text></svg>">
+  
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Comfortaa:wght@600;700&family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  
+  <!-- Stylesheet -->
+  <link rel="stylesheet" href="css/style.css">
+  
+  <!-- Three.js + OrbitControls + Canvas Confetti via CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+</head>
+<body>
+
+  <!-- 3D WebGL Canvas Layer -->
+  <div id="scene3d-container"></div>
+
+  <!-- 2D Fast Grid View Layer -->
+  <div id="grid-view-container">
+    <div class="grid-title-area">
+      <h2>🎄 6-Л «Майбутні зірочки» — Усі 31 День</h2>
+      <p style="color: var(--text-muted); font-size: 0.9rem;">Обирай будь-яку картку для переходу у 3D-світ або виконання місії</p>
+    </div>
+    <div class="grid-cards" id="grid-cards-list"></div>
+  </div>
+
+  <!-- Main UI HUD Overlay -->
+  <div class="ui-overlay">
+    
+    <!-- Top Bar -->
+    <header class="top-bar interactive-ui">
+      <div class="logo-area">
+        <span class="logo-icon">⭐</span>
+        <div class="logo-titles">
+          <h1>6-Л «Майбутні зірочки»</h1>
+          <p>Новорічний 3D Адвент-Календар 2026 ❄️</p>
+        </div>
+      </div>
+
+      <!-- Stats & Student Identity -->
+      <div class="stats-group">
+        <!-- Student Name / Avatar Button -->
+        <button id="btn-student-profile" class="btn-icon class-star-badge" title="Натисни, щоб змінити учня або аватар">
+          <span>👤 Учень</span>
+        </button>
+
+        <!-- Online Classmates Pill -->
+        <button id="online-pill-btn" class="stat-pill online-pill" title="Хто зараз у зимовому містечку 6-Л">
+          <span class="live-dot"></span>
+          <span id="online-counter">1 у містечку</span>
+        </button>
+
+        <div class="stat-pill" title="Твої виконані дні">
+          <span class="icon">🗓️</span>
+          <span id="streak-count">0 / 31</span>
+        </div>
+
+        <div class="stat-pill level-badge" title="Твій рівень та досвід">
+          <span class="icon">⭐</span>
+          <span id="xp-count">0 XP</span>
+          <span>•</span>
+          <span id="level-name">Сніговичок ⛄</span>
+        </div>
+      </div>
+
+      <!-- Control Buttons -->
+      <div class="controls-group">
+        <button id="btn-leaderboard" class="btn-icon" title="Дошка пошани зірочок 6-Л">
+          <span>⭐ Зірочки</span>
+        </button>
+        <button id="btn-toggle-view" class="btn-icon" title="Перемкнути вигляд">
+          <span id="view-btn-text">Список 📋</span>
+        </button>
+        <button id="btn-daynight" class="btn-icon" title="Зміна часу доби">
+          <span>🌙 Сутінки</span>
+        </button>
+        <button id="btn-sound" class="btn-icon" title="Звукові ефекти">
+          <span>🔊 Звук: Увімк</span>
+        </button>
+        <button id="btn-music" class="btn-icon" title="Новорічна мелодія Jingle Bells">
+          <span>🎵 Музика: Пауза</span>
+        </button>
+        <button id="btn-achievements" class="btn-icon" title="Твої нагороди">
+          <span>🏆 Нагороди</span>
+        </button>
+        <button id="btn-teacher-mode" class="btn-icon" title="Налаштування / Для вчителя">
+          <span>🎓 Вчителю</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Bottom Bar -->
+    <footer class="bottom-bar">
+      <div class="hint-pill interactive-ui">
+        <span>💡 Керування: клікай на сніг, щоб твоє ім'я гуляло містечком! Клікай на коробочки для завдань!</span>
+      </div>
+
+      <div class="bottom-actions interactive-ui">
+        <button id="btn-fly-today" class="btn-icon btn-primary" title="Полетіти до сьогоднішньої коробочки">
+          <span>✈️ До сьогодні</span>
+        </button>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Student Login / Profile Selector Modal -->
+  <div id="login-modal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-header-banner" style="background: linear-gradient(135deg, #1e40af, #3b82f6);">
+        <div class="banner-meta">
+          <span class="badge-pill badge-category">6-Л «Майбутні зірочки»</span>
+        </div>
+        <h2 class="modal-day-title">⭐ Твій Профіль у Зимовому Світі</h2>
+      </div>
+      <div class="modal-body">
+        <p style="color: var(--text-muted); font-size: 0.9rem;">
+          Введи своє ім'я та обери святкового аватара. Твій прогрес зберігатиметься окремо, а твоє ім'я з'явиться на 3D карті містечка!
+        </p>
+
+        <div>
+          <label style="font-size: 0.8rem; font-weight: 700; color: #60a5fa; text-transform: uppercase;">Твоє Ім'я або Прізвище:</label>
+          <input type="text" id="student-name-input" class="form-input" placeholder="Наприклад: Софійка, Максим, Данило..." maxlength="25" style="margin-top: 6px;">
+        </div>
+
+        <div>
+          <label style="font-size: 0.8rem; font-weight: 700; color: #f59e0b; text-transform: uppercase;">Обери свого 3D персонажа:</label>
+          <div class="avatar-grid">
+            <div class="avatar-chip active" data-avatar="🦊" data-color="#f97316">🦊</div>
+            <div class="avatar-chip" data-avatar="🐱" data-color="#ec4899">🐱</div>
+            <div class="avatar-chip" data-avatar="🐻" data-color="#10b981">🐻</div>
+            <div class="avatar-chip" data-avatar="🐧" data-color="#06b6d4">🐧</div>
+            <div class="avatar-chip" data-avatar="🦄" data-color="#a855f7">🦄</div>
+            <div class="avatar-chip" data-avatar="🦌" data-color="#ef4444">🦌</div>
+            <div class="avatar-chip" data-avatar="🐯" data-color="#eab308">🐯</div>
+            <div class="avatar-chip" data-avatar="🚀" data-color="#3b82f6">🚀</div>
+            <div class="avatar-chip" data-avatar="🐼" data-color="#64748b">🐼</div>
+            <div class="avatar-chip" data-avatar="🦝" data-color="#14b8a6">🦝</div>
+            <div class="avatar-chip" data-avatar="🦉" data-color="#8b5cf6">🦉</div>
+            <div class="avatar-chip" data-avatar="🐺" data-color="#6366f1">🐺</div>
+          </div>
+        </div>
+
+        <button id="btn-save-login" class="btn-complete" style="margin-top: 8px;">
+          <span>🎄 Увійти до Зимового Містечка 6-Л</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Online Classmates Modal -->
+  <div id="online-modal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-header-banner" style="background: linear-gradient(135deg, #065f46, #10b981);">
+        <button class="modal-close-btn">&times;</button>
+        <div class="banner-meta">
+          <span class="badge-pill badge-category">Онлайн у 3D Містечку</span>
+        </div>
+        <h2 class="modal-day-title">🟢 Зірочки 6-Л Зараз на Зв'язку</h2>
+      </div>
+      <div class="modal-body">
+        <p style="color: var(--text-muted); font-size: 0.85rem; margin-bottom: 8px;">
+          Ці учні зараз досліджують 3D-містечко разом із тобою. Їхні аватари гуляють по засніжених стежках!
+        </p>
+        <div class="classmates-list" id="online-classmates-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Leaderboard Modal -->
+  <div id="leaderboard-modal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-header-banner" style="background: linear-gradient(135deg, #78350f, #d97706);">
+        <button class="modal-close-btn">&times;</button>
+        <div class="banner-meta">
+          <span class="badge-pill badge-category">Дошка Слави 6-Л</span>
+        </div>
+        <h2 class="modal-day-title">⭐ Рейтинг Зірочок Класу</h2>
+      </div>
+      <div class="modal-body">
+        <p style="color: var(--text-muted); font-size: 0.85rem; margin-bottom: 10px;">
+          Хто виконав найбільше новорічних місій та зібрав найбільше святкового досвіду:
+        </p>
+        <div id="leaderboard-stars-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Day Task Modal Window -->
+  <div id="day-modal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-header-banner">
+        <button class="modal-close-btn" title="Закрити">&times;</button>
+        <div class="banner-meta">
+          <span class="badge-pill badge-category" id="modal-category">Місія</span>
+          <span class="badge-pill badge-category" id="modal-day-num">ДЕНЬ 1</span>
+          <span class="badge-pill badge-xp" id="modal-xp-badge">+50 XP</span>
+        </div>
+        <h2 class="modal-day-title" id="modal-title">Заголовок дня</h2>
+      </div>
+
+      <div class="modal-body">
+        
+        <!-- Unlocked Content -->
+        <div id="modal-unlocked-content" style="display: flex; flex-direction: column; gap: 16px;">
+          <div class="task-box">
+            <div class="box-label">
+              <span>🎯</span>
+              <span>Святкова місія для виконання:</span>
+            </div>
+            <p class="task-text" id="modal-task-text">Текст завдання...</p>
+          </div>
+
+          <div class="elf-box">
+            <div class="elf-avatar">🧝</div>
+            <div class="elf-content">
+              <h4>Порада від Шкільного Ельфа:</h4>
+              <p id="modal-elf-tip">Порада...</p>
+            </div>
+          </div>
+
+          <div class="joke-box">
+            <div class="joke-label">
+              <span>😂</span>
+              <span>Жарт / Мем дня:</span>
+            </div>
+            <p class="joke-text" id="modal-joke-text">Жарт...</p>
+          </div>
+
+          <div class="modal-actions">
+            <button id="modal-btn-complete" class="btn-complete">
+              <span>🎉 Я виконав(ла) це завдання!</span>
+            </button>
+            <button id="modal-btn-share" class="btn-share">
+              <span>📤 Скопіювати для класного чату Viber/Telegram</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Locked Content -->
+        <div id="modal-locked-content" class="locked-notice" style="display: none;">
+          <div class="locked-icon">🔒🎅</div>
+          <h3>Не підглядай, бо Миколай бачить!</h3>
+          <p id="locked-day-text">Цей святковий подарунок ще запаковують ельфи на Північному полюсі. Зачекай, поки настане цей день!</p>
+          <p style="font-size: 0.8rem; color: #60a5fa;">💡 Підказка: у "Режимі вчителя" можна переглянути будь-який день заздалегідь.</p>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- Achievements Modal -->
+  <div id="achievements-modal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-header-banner" style="background: linear-gradient(135deg, #78350f, #d97706);">
+        <button class="modal-close-btn">&times;</button>
+        <div class="banner-meta">
+          <span class="badge-pill badge-category">Галерея Слави</span>
+        </div>
+        <h2 class="modal-day-title">🏆 Новорічні Досягнення</h2>
+      </div>
+      <div class="modal-body">
+        <p style="color: var(--text-muted); font-size: 0.85rem; margin-bottom: 6px;">
+          Виконуй щоденні завдання календаря, збирай досвід та відкривай секретні нагороди!
+        </p>
+        <div class="achievements-grid" id="achievements-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Teacher / Settings Modal -->
+  <div id="teacher-modal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-header-banner" style="background: linear-gradient(135deg, #4338ca, #6366f1);">
+        <button class="modal-close-btn">&times;</button>
+        <div class="banner-meta">
+          <span class="badge-pill badge-category">Панель Керування 6-Л</span>
+        </div>
+        <h2 class="modal-day-title">🎓 Меню Вчителя / Налаштування</h2>
+      </div>
+      <div class="modal-body">
+        <p style="color: var(--text-muted); font-size: 0.85rem;">
+          Ці налаштування створені для класного керівника або демонстрації: ви можете відкрити всі дні одразу для перевірки або змоделювати будь-яку дату.
+        </p>
+
+        <div class="settings-list">
+          <div class="setting-item">
+            <div class="setting-info">
+              <h4>Вільний доступ (Відкрити всі 31 день)</h4>
+              <p>Дозволяє відкривати будь-які дні без очікування дати</p>
+            </div>
+            <label class="toggle-switch">
+              <input type="checkbox" id="teacher-toggle-input">
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="setting-item" style="flex-direction: column; align-items: stretch; gap: 8px;">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <div class="setting-info">
+                <h4>Симуляція поточної дати:</h4>
+                <p>Змінює день, який вважається "сьогодні"</p>
+              </div>
+              <span id="sim-day-display" style="font-weight: 700; color: #fde047;">1 грудня</span>
+            </div>
+            <input type="range" id="sim-day-slider" min="1" max="31" value="1" style="width: 100%; accent-color: #6366f1; cursor: pointer;">
+          </div>
+
+          <div class="setting-item">
+            <div class="setting-info">
+              <h4>Очистити прогрес цього учня</h4>
+              <p>Скинути всі виконані дні та бали XP для активного профілю</p>
+            </div>
+            <button id="btn-reset-progress" class="btn-icon" style="background: rgba(239, 68, 68, 0.2); border-color: rgba(239, 68, 68, 0.5); color: #fca5a5;">
+              Скинути
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast">✨ Повідомлення</div>
+
+  <!-- Scripts -->
+  <script src="js/days-data.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/scene3d.js"></script>
+  <script src="js/characters3d.js"></script>
+  <script src="js/multiplayer.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

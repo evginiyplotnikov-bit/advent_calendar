@@ -1,0 +1,13 @@
+{
+  "name": "advent-calendar-6l-stars",
+  "version": "1.0.0",
+  "description": "3D Новорічний Адвент-Календар 2026 для 6-Л класу «Майбутні зірочки»",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "ws": "^8.17.0"
+  }
+}
