@@ -46,12 +46,12 @@ class AdventScene3D {
     // 1. Scene & Background
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x0c1427); // Holiday deep twilight navy
-    this.scene.fog = new THREE.FogExp2(0x0c1427, 0.012);
+    this.scene.fog = new THREE.FogExp2(0x0c1427, 0.005);
 
-    // 2. Camera - position angled to view all 31 gift boxes clearly
-    this.camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 400);
-    this.defaultCamPos = new THREE.Vector3(0, 26, 45);
-    this.defaultLookAt = new THREE.Vector3(0, 2, 8);
+    // 2. Camera - wide winter world exploration
+    this.camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 600);
+    this.defaultCamPos = new THREE.Vector3(0, 32, 58);
+    this.defaultLookAt = new THREE.Vector3(0, 2, 0);
     this.camera.position.copy(this.defaultCamPos);
 
     // 3. Renderer
@@ -69,7 +69,7 @@ class AdventScene3D {
     this.controls.dampingFactor = 0.05;
     this.controls.maxPolarAngle = Math.PI / 2 - 0.05; // Don't go below ground
     this.controls.minDistance = 6;
-    this.controls.maxDistance = 85;
+    this.controls.maxDistance = 165;
     this.controls.target.copy(this.defaultLookAt);
 
     // 5. Lighting
@@ -104,13 +104,13 @@ class AdventScene3D {
     this.scene.add(this.ambientLight);
 
     this.dirLight = new THREE.DirectionalLight(0xe0eeff, 1.1);
-    this.dirLight.position.set(25, 45, 20);
+    this.dirLight.position.set(45, 75, 40);
     this.dirLight.castShadow = true;
-    this.dirLight.shadow.mapSize.width = 1024;
-    this.dirLight.shadow.mapSize.height = 1024;
+    this.dirLight.shadow.mapSize.width = 2048;
+    this.dirLight.shadow.mapSize.height = 2048;
     this.dirLight.shadow.camera.near = 5;
-    this.dirLight.shadow.camera.far = 100;
-    const d = 35;
+    this.dirLight.shadow.camera.far = 200;
+    const d = 95;
     this.dirLight.shadow.camera.left = -d;
     this.dirLight.shadow.camera.right = d;
     this.dirLight.shadow.camera.top = d;
@@ -124,15 +124,15 @@ class AdventScene3D {
   }
 
   createSkyAndStars() {
-    // 1000 Twinkling Stars
+    // 1800 Twinkling Stars
     const starGeo = new THREE.BufferGeometry();
-    const starCount = 1000;
+    const starCount = 1800;
     const starPositions = new Float32Array(starCount * 3);
 
     for (let i = 0; i < starCount * 3; i += 3) {
-      starPositions[i] = (Math.random() - 0.5) * 300;
-      starPositions[i + 1] = Math.random() * 90 + 15;
-      starPositions[i + 2] = (Math.random() - 0.5) * 300;
+      starPositions[i] = (Math.random() - 0.5) * 500;
+      starPositions[i + 1] = Math.random() * 120 + 18;
+      starPositions[i + 2] = (Math.random() - 0.5) * 500;
     }
 
     starGeo.setAttribute("position", new THREE.BufferAttribute(starPositions, 3));
@@ -148,8 +148,8 @@ class AdventScene3D {
   }
 
   createSnowTerrain() {
-    // Large round snow field
-    const terrainGeo = new THREE.CylinderGeometry(48, 50, 2, 48);
+    // Huge round snow field for exploration
+    const terrainGeo = new THREE.CylinderGeometry(115, 122, 2, 64);
     const terrainMat = new THREE.MeshStandardMaterial({
       color: 0xeef5fc,
       roughness: 0.9,
@@ -162,15 +162,15 @@ class AdventScene3D {
     this.terrain = terrain;
     this.scene.add(terrain);
 
-    // Decorative snow drifts around edges
+    // Decorative snow drifts & hills around edges
     const hillMat = new THREE.MeshStandardMaterial({ color: 0xe8f0fa, roughness: 0.95 });
-    for (let i = 0; i < 16; i++) {
-      const angle = (i / 16) * Math.PI * 2;
-      const radius = 38 + (Math.random() * 8);
-      const hillGeo = new THREE.SphereGeometry(4 + Math.random() * 3, 16, 12);
+    for (let i = 0; i < 28; i++) {
+      const angle = (i / 28) * Math.PI * 2;
+      const radius = 92 + (Math.random() * 18);
+      const hillGeo = new THREE.SphereGeometry(6 + Math.random() * 5, 16, 12);
       const hill = new THREE.Mesh(hillGeo, hillMat);
-      hill.position.set(Math.cos(angle) * radius, 0.5, Math.sin(angle) * radius);
-      hill.scale.set(1.5, 0.6, 1.5);
+      hill.position.set(Math.cos(angle) * radius, 0.8, Math.sin(angle) * radius);
+      hill.scale.set(1.6, 0.65, 1.6);
       hill.receiveShadow = true;
       this.scene.add(hill);
     }
@@ -374,10 +374,19 @@ class AdventScene3D {
     const trunkMat = new THREE.MeshStandardMaterial({ color: 0x4a2a10 });
 
     const treePositions = [
-      { x: -25, z: -10, s: 1.2 }, { x: -28, z: 5, s: 0.9 }, { x: -20, z: -25, s: 1.4 },
-      { x: 18, z: -24, s: 1.1 }, { x: 26, z: -15, s: 1.3 }, { x: 30, z: 8, s: 1.0 },
-      { x: 24, z: 22, s: 0.8 }, { x: -18, z: 28, s: 1.0 }, { x: 12, z: 30, s: 1.2 },
-      { x: -32, z: -18, s: 1.3 }, { x: 32, z: -2, s: 1.1 }, { x: 0, z: -30, s: 1.5 }
+      { x: -25, z: -10, s: 1.2 }, { x: -34, z: 12, s: 1.0 }, { x: -20, z: -28, s: 1.4 },
+      { x: 18, z: -26, s: 1.1 }, { x: 28, z: -16, s: 1.3 }, { x: 34, z: 10, s: 1.0 },
+      { x: 26, z: 26, s: 0.9 }, { x: -18, z: 32, s: 1.0 }, { x: 12, z: 36, s: 1.2 },
+      { x: -42, z: -22, s: 1.3 }, { x: 40, z: -4, s: 1.1 }, { x: 0, z: -38, s: 1.5 },
+      // Outer forest ring for big town exploration
+      { x: -65, z: -45, s: 1.5 }, { x: -75, z: -15, s: 1.3 }, { x: -70, z: 25, s: 1.4 },
+      { x: -55, z: 58, s: 1.2 }, { x: -25, z: 75, s: 1.5 }, { x: 10, z: 80, s: 1.3 },
+      { x: 45, z: 70, s: 1.4 }, { x: 72, z: 45, s: 1.2 }, { x: 82, z: 12, s: 1.5 },
+      { x: 78, z: -28, s: 1.3 }, { x: 60, z: -62, s: 1.4 }, { x: 28, z: -76, s: 1.6 },
+      { x: -12, z: -80, s: 1.4 }, { x: -48, z: -70, s: 1.3 }, { x: -86, z: 5, s: 1.5 },
+      { x: 0, z: 62, s: 1.1 }, { x: -38, z: 48, s: 1.2 }, { x: 48, z: 42, s: 1.3 },
+      { x: 52, z: -36, s: 1.2 }, { x: -52, z: -42, s: 1.4 }, { x: 88, z: -10, s: 1.3 },
+      { x: -85, z: -35, s: 1.4 }, { x: -42, z: 82, s: 1.3 }, { x: 35, z: 84, s: 1.4 }
     ];
 
     treePositions.forEach(p => {
@@ -408,14 +417,25 @@ class AdventScene3D {
   }
 
   createWinterVillage() {
-    // 6 Cozy Festive Houses arranged around the winter plaza
+    // 12 Cozy Festive Houses spread across districts of the big winter town
     const houses = [
-      { x: -15, z: -15, rotY: 0.45, wallColor: 0xb91c1c, roofColor: 0x334155, scale: 1.15 }, // Резиденція Миколая
-      { x: 15, z: -15, rotY: -0.45, wallColor: 0x15803d, roofColor: 0x475569, scale: 1.1 },  // Майстерня ельфів
-      { x: -29, z: -3, rotY: 1.25, wallColor: 0xd97706, roofColor: 0x3f3f46, scale: 1.0 },   // Снігова пекарня
-      { x: 28, z: -4, rotY: -1.25, wallColor: 0x1d4ed8, roofColor: 0x1e293b, scale: 1.05 },  // Шкільний будиночок 6-Л
-      { x: -8, z: -26, rotY: 0.2, wallColor: 0x9333ea, roofColor: 0x312e81, scale: 0.95 },   // Будиночок казок
-      { x: 9, z: -26, rotY: -0.2, wallColor: 0x0f766e, roofColor: 0x1e293b, scale: 0.95 }    // Хатинка лісника
+      // Central North District
+      { x: -15, z: -16, rotY: 0.45, wallColor: 0xb91c1c, roofColor: 0x334155, scale: 1.15 }, // Резиденція Миколая
+      { x: 15, z: -16, rotY: -0.45, wallColor: 0x15803d, roofColor: 0x475569, scale: 1.1 },  // Майстерня ельфів
+      { x: -8, z: -32, rotY: 0.2, wallColor: 0x9333ea, roofColor: 0x312e81, scale: 1.0 },    // Будиночок казок
+      { x: 10, z: -32, rotY: -0.2, wallColor: 0x0f766e, roofColor: 0x1e293b, scale: 1.0 },   // Хатинка лісника
+
+      // West & Lake District
+      { x: -36, z: -6, rotY: 1.25, wallColor: 0xd97706, roofColor: 0x3f3f46, scale: 1.05 },  // Снігова пекарня
+      { x: -55, z: -28, rotY: 0.8, wallColor: 0xbe123c, roofColor: 0x1e293b, scale: 1.1 },   // Пряникова хатинка
+      { x: -58, z: 28, rotY: 2.1, wallColor: 0x0369a1, roofColor: 0x334155, scale: 1.05 },   // Будиночок на березі
+      { x: -34, z: 54, rotY: 2.7, wallColor: 0x4338ca, roofColor: 0x1e293b, scale: 1.0 },    // Обсерваторія зірочок
+
+      // East & South-East District
+      { x: 35, z: -6, rotY: -1.25, wallColor: 0x1d4ed8, roofColor: 0x1e293b, scale: 1.1 },   // Шкільний будиночок 6-Л
+      { x: 56, z: -26, rotY: -0.8, wallColor: 0xb45309, roofColor: 0x27272a, scale: 1.05 },  // Майстерня іграшок
+      { x: 60, z: 26, rotY: -2.1, wallColor: 0x047857, roofColor: 0x334155, scale: 1.1 },   // Пошта Діда Мороза
+      { x: 32, z: 56, rotY: -2.7, wallColor: 0x7e22ce, roofColor: 0x1e293b, scale: 1.0 }    // Клуб сніговиків
     ];
 
     houses.forEach(h => {
@@ -425,12 +445,16 @@ class AdventScene3D {
       this.scene.add(house);
     });
 
-    // Festive glowing street lamps along the village paths
+    // Festive glowing street lamps along the big town paths
     const lampPositions = [
       { x: -9, z: -9 }, { x: 9, z: -9 },
-      { x: -21, z: -6 }, { x: 21, z: -6 },
-      { x: -16, z: 3 }, { x: 16, z: 3 },
-      { x: -24, z: 22 }, { x: 20, z: 24 }
+      { x: -24, z: -8 }, { x: 24, z: -8 },
+      { x: -18, z: 6 }, { x: 18, z: 6 },
+      { x: -42, z: 18 }, { x: 42, z: 18 },
+      { x: -46, z: -22 }, { x: 46, z: -22 },
+      { x: -22, z: 42 }, { x: 22, z: 42 },
+      { x: 0, z: 32 }, { x: 0, z: -22 },
+      { x: -64, z: 4 }, { x: 64, z: 4 }
     ];
     lampPositions.forEach(lp => {
       const lamp = this.createStreetLamp();
@@ -574,27 +598,35 @@ class AdventScene3D {
     const npcConfigs = [
       {
         name: "Олень Рудольф", avatar: "🦌", color: 0xef4444,
-        waypoints: [{ x: -10, z: -10 }, { x: 10, z: -10 }, { x: 14, z: -4 }, { x: -14, z: -4 }]
+        waypoints: [{ x: -12, z: -10 }, { x: 14, z: -10 }, { x: 28, z: 8 }, { x: -18, z: 24 }]
       },
       {
         name: "Пінгвін Поштар", avatar: "🐧", color: 0x06b6d4,
-        waypoints: [{ x: -22, z: 2 }, { x: -18, z: -8 }, { x: -10, z: -13 }, { x: -17, z: 6 }]
+        waypoints: [{ x: -45, z: 18 }, { x: -50, z: -15 }, { x: -24, z: -10 }, { x: -34, z: 42 }]
       },
       {
         name: "Ведмедик Пекар", avatar: "🐻", color: 0xf59e0b,
-        waypoints: [{ x: -25, z: -1 }, { x: -22, z: -10 }, { x: -12, z: -12 }, { x: -20, z: 0 }]
+        waypoints: [{ x: -30, z: -2 }, { x: -48, z: -24 }, { x: -14, z: -26 }, { x: -22, z: 4 }]
       },
       {
         name: "Лисичка Казкарка", avatar: "🦊", color: 0xf97316,
-        waypoints: [{ x: 12, z: -11 }, { x: 22, z: -5 }, { x: 20, z: 4 }, { x: 8, z: -7 }]
+        waypoints: [{ x: 12, z: -12 }, { x: 46, z: -18 }, { x: 48, z: 16 }, { x: 14, z: 36 }]
       },
       {
         name: "Сова Професор", avatar: "🦉", color: 0x8b5cf6,
-        waypoints: [{ x: 23, z: -3 }, { x: 17, z: -13 }, { x: 5, z: -18 }, { x: 18, z: 1 }]
+        waypoints: [{ x: 28, z: 0 }, { x: 46, z: -22 }, { x: 12, z: -28 }, { x: 24, z: 46 }]
       },
       {
         name: "Котик Мурчик", avatar: "🐱", color: 0xec4899,
-        waypoints: [{ x: -6, z: -20 }, { x: 6, z: -20 }, { x: 12, z: -14 }, { x: -12, z: -14 }]
+        waypoints: [{ x: -8, z: -24 }, { x: 8, z: -24 }, { x: 24, z: 22 }, { x: -24, z: 36 }]
+      },
+      {
+        name: "Вовчик Мандрівник", avatar: "🐺", color: 0x6366f1,
+        waypoints: [{ x: -54, z: 38 }, { x: -20, z: 58 }, { x: 22, z: 58 }, { x: 54, z: 32 }]
+      },
+      {
+        name: "Єнот Бешкетник", avatar: "🦝", color: 0x14b8a6,
+        waypoints: [{ x: 52, z: 10 }, { x: 26, z: -42 }, { x: -28, z: -44 }, { x: -52, z: 2 }]
       }
     ];
 
@@ -655,15 +687,15 @@ class AdventScene3D {
   }
 
   createSnowParticles() {
-    const snowCount = 2200;
+    const snowCount = 3500;
     const snowGeo = new THREE.BufferGeometry();
     const positions = new Float32Array(snowCount * 3);
     const velocities = [];
 
     for (let i = 0; i < snowCount; i++) {
-      positions[i * 3] = (Math.random() - 0.5) * 100;
-      positions[i * 3 + 1] = Math.random() * 50;
-      positions[i * 3 + 2] = (Math.random() - 0.5) * 100;
+      positions[i * 3] = (Math.random() - 0.5) * 220;
+      positions[i * 3 + 1] = Math.random() * 65;
+      positions[i * 3 + 2] = (Math.random() - 0.5) * 220;
 
       velocities.push({
         y: 0.08 + Math.random() * 0.12,
@@ -706,41 +738,41 @@ class AdventScene3D {
   }
 
   generateBoxPathPositions(count) {
-    const list = [];
-    // 3 Organized Front Rows + Center Day 31 for 100% crystal-clear visibility
-    for (let i = 0; i < count; i++) {
-      let x = 0, z = 0;
-
-      if (i < 10) {
-        // Row 1: Days 1 to 10 (Front Wide Arc)
-        const t = i / 9;
-        const angle = -1.25 + t * 2.5;
-        const radius = 26;
-        x = Math.sin(angle) * radius;
-        z = 13 + Math.cos(angle) * 11;
-      } else if (i < 20) {
-        // Row 2: Days 11 to 20 (Middle Arc)
-        const t = (i - 10) / 9;
-        const angle = -1.28 + t * 2.56;
-        const radius = 18.5;
-        x = Math.sin(angle) * radius;
-        z = 7 + Math.cos(angle) * 8.5;
-      } else if (i < 30) {
-        // Row 3: Days 21 to 30 (Inner Arc)
-        const t = (i - 20) / 9;
-        const angle = -1.35 + t * 2.7;
-        const radius = 11.5;
-        x = Math.sin(angle) * radius;
-        z = 3 + Math.cos(angle) * 5.5;
-      } else {
-        // Day 31: Place of Honor directly in front of the giant Christmas tree
-        x = 0;
-        z = 2.4;
-      }
-
-      list.push({ x, z, y: 0 });
-    }
-    return list;
+    // 31 Gift Boxes hidden & scattered across the big winter town so students explore!
+    const spots = [
+      { x: -11, z: 14 },  // Day 1: near central plaza
+      { x: 14, z: 12 },   // Day 2: east of tree
+      { x: -20, z: -6 },  // Day 3: near Santa's residence
+      { x: 22, z: -10 },  // Day 4: near Elf workshop
+      { x: -34, z: 22 },  // Day 5: by the frozen lake shore
+      { x: 30, z: 22 },   // Day 6: behind the snowman
+      { x: -4, z: -22 },  // Day 7: between north houses
+      { x: -45, z: -14 }, // Day 8: behind the snow bakery
+      { x: 44, z: -14 },  // Day 9: behind the 6-L schoolhouse
+      { x: 0, z: 28 },    // Day 10: south avenue
+      { x: -26, z: 38 },  // Day 11: south-west pine grove
+      { x: 26, z: 40 },   // Day 12: south-east trail
+      { x: -64, z: -18 }, // Day 13: gingerbread house yard
+      { x: 64, z: -16 },  // Day 14: toy workshop yard
+      { x: -50, z: 36 },  // Day 15: lakeside cottage garden
+      { x: 52, z: 36 },   // Day 16: Santa's post office
+      { x: -16, z: -42 }, // Day 17: deep north woods
+      { x: 18, z: -42 },  // Day 18: forester's backyard
+      { x: -72, z: 8 },   // Day 19: far west lamp
+      { x: 74, z: 8 },    // Day 20: far east meadow
+      { x: -42, z: 62 },  // Day 21: star observatory hill
+      { x: 42, z: 62 },   // Day 22: snowman club trail
+      { x: 0, z: 54 },    // Day 23: grand south plaza
+      { x: -68, z: -42 }, // Day 24: north-west forest edge
+      { x: 68, z: -42 },  // Day 25: north-east forest edge
+      { x: -14, z: 70 },  // Day 26: southern snowy ridge
+      { x: 18, z: 72 },   // Day 27: southern pine clearing
+      { x: -58, z: 52 },  // Day 28: far south-west drift
+      { x: 58, z: 50 },   // Day 29: far south-east drift
+      { x: 0, z: -55 },   // Day 30: secret northern clearing
+      { x: 0, z: 5.5 }    // Day 31: Place of Honor in front of the giant Christmas tree
+    ];
+    return spots.slice(0, count).map(s => ({ x: s.x, z: s.z, y: 0 }));
   }
 
   buildSingleGiftBox(day, boxColorHex, pos) {
@@ -1131,9 +1163,9 @@ class AdventScene3D {
         positions[idx + 2] += Math.cos(elapsedTime * 0.8 + i) * 0.02;
 
         if (positions[idx + 1] < 0) {
-          positions[idx + 1] = 45;
-          positions[idx] = (Math.random() - 0.5) * 100;
-          positions[idx + 2] = (Math.random() - 0.5) * 100;
+          positions[idx + 1] = 65;
+          positions[idx] = (Math.random() - 0.5) * 220;
+          positions[idx + 2] = (Math.random() - 0.5) * 220;
         }
       }
       this.snowParticles.geometry.attributes.position.needsUpdate = true;

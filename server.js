@@ -232,7 +232,18 @@ function broadcastRoster() {
 function handleClientMessage(client, msg) {
   switch (msg.type) {
     case 'join':
-      client.name = (msg.name || 'Учень 6-Л').trim().substring(0, 30);
+      const newName = (msg.name || 'Учень 6-Л').trim().substring(0, 30);
+
+      // Remove stale duplicate connections for the same student name
+      for (const [oldSocket, oldClient] of clients) {
+        if (oldSocket !== client.socket && oldClient.name && oldClient.name.toLowerCase() === newName.toLowerCase()) {
+          clients.delete(oldSocket);
+          broadcast({ type: 'player_left', id: oldClient.id });
+          try { oldSocket.destroy(); } catch (e) {}
+        }
+      }
+
+      client.name = newName;
       client.avatar = msg.avatar || '⭐';
       client.color = msg.color || '#3b82f6';
       client.x = typeof msg.x === 'number' ? msg.x : (Math.random() - 0.5) * 16;
@@ -273,8 +284,8 @@ function handleClientMessage(client, msg) {
 
     case 'move':
       if (typeof msg.x === 'number' && typeof msg.z === 'number') {
-        client.x = Math.max(-42, Math.min(42, msg.x));
-        client.z = Math.max(-42, Math.min(42, msg.z));
+        client.x = Math.max(-105, Math.min(105, msg.x));
+        client.z = Math.max(-105, Math.min(105, msg.z));
 
         broadcast({
           type: 'player_moved',

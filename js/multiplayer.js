@@ -540,19 +540,34 @@ class ClassMultiplayer {
 
   notifyRoster(rosterList) {
     if (this.onRosterChange) {
-      const list = rosterList || Array.from(this.remotePlayers.values()).map(p => ({
+      const rawList = rosterList || Array.from(this.remotePlayers.values()).map(p => ({
         id: p.id,
         name: p.name,
         avatar: p.avatar,
         completedCount: p.completedCount || 0
       }));
-      // Add local player
-      list.unshift({
+
+      const myNameLower = (this.profile.name || '').trim().toLowerCase();
+      const seenNames = new Set([myNameLower]);
+      const list = [];
+
+      // Add local player first
+      list.push({
         id: 'me',
         name: this.profile.name + ' (Ти)',
         avatar: this.profile.avatar,
         completedCount: this.profile.completedDays.length
       });
+
+      // Add unique remote players (exclude self by id or name)
+      rawList.forEach(p => {
+        if (!p || p.id === this.myId || p.id === 'me') return;
+        const n = (p.name || '').trim().toLowerCase();
+        if (!n || seenNames.has(n)) return;
+        seenNames.add(n);
+        list.push(p);
+      });
+
       this.onRosterChange(list);
     }
   }
