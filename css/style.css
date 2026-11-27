@@ -1001,3 +1001,93 @@ input:checked + .slider:before {
   font-weight: 700;
   color: #34d399;
 }
+
+
+/* ===== Camera Arrow Controls ===== */
+.camera-controls {
+  position: fixed;
+  bottom: 72px;
+  right: 14px;
+  z-index: 90;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.cam-btn-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 44px);
+  grid-template-rows: repeat(3, 44px);
+  gap: 5px;
+}
+
+.cam-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  border: 2px solid rgba(255, 255, 255, 0.18);
+  background: rgba(15, 23, 60, 0.82);
+  color: #fff;
+  font-size: 1.3rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  transition: background 0.15s, transform 0.1s, border-color 0.15s;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.4);
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.cam-btn:hover {
+  background: rgba(59, 130, 246, 0.6);
+  border-color: rgba(99, 180, 255, 0.5);
+}
+
+.cam-btn:active,
+.cam-btn.pressed {
+  background: rgba(99, 180, 255, 0.75);
+  transform: scale(0.9);
+  border-color: #60a5fa;
+}
+
+.cam-btn-zoom {
+  font-size: 1rem;
+  background: rgba(16, 185, 129, 0.25);
+  border-color: rgba(16, 185, 129, 0.4);
+}
+
+.cam-btn-zoom:hover {
+  background: rgba(16, 185, 129, 0.55);
+}
+
+.cam-btn-sm {
+  font-size: 1.5rem;
+  font-weight: 800;
+  line-height: 1;
+  background: rgba(234, 179, 8, 0.2);
+  border-color: rgba(234, 179, 8, 0.4);
+}
+
+.cam-btn-sm:hover {
+  background: rgba(234, 179, 8, 0.5);
+}
+
+@media (max-width: 480px) {
+  .camera-controls {
+    bottom: 60px;
+    right: 8px;
+  }
+  .cam-btn-grid {
+    grid-template-columns: repeat(3, 40px);
+    grid-template-rows: repeat(3, 40px);
+    gap: 4px;
+  }
+  .cam-btn {
+    width: 40px;
+    height: 40px;
+    font-size: 1.1rem;
+    border-radius: 10px;
+  }
+}

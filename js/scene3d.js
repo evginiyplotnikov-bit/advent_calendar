@@ -95,7 +95,10 @@ class AdventScene3D {
     this.container.addEventListener("click", (e) => this.onClick(e));
     this.container.addEventListener("touchstart", (e) => this.onTouchStart(e), { passive: true });
 
-    // 9. Start loop
+    // 9. Arrow Controls (buttons + keyboard)
+    this.setupArrowControls();
+
+    // 10. Start loop
     this.animate();
   }
 
@@ -1213,6 +1216,112 @@ class AdventScene3D {
     requestAnimationFrame(animateBack);
   }
 
+  // ===== Camera Arrow Button Controls =====
+  setupArrowControls() {
+    // Tracks which buttons are held
+    this._camKeys = new Set();
+
+    const press = (key) => { this._camKeys.add(key); };
+    const release = (key) => { this._camKeys.delete(key); };
+
+    const btnMap = {
+      'cam-up':       'forward',
+      'cam-down':     'back',
+      'cam-left':     'left',
+      'cam-right':    'right',
+      'cam-zoom-in':  'zoomin',
+      'cam-zoom-out': 'zoomout',
+      'cam-reset':    'reset',
+    };
+
+    Object.entries(btnMap).forEach(([id, key]) => {
+      const btn = document.getElementById(id);
+      if (!btn) return;
+
+      if (key === 'reset') {
+        btn.addEventListener('click', () => this.resetCamera());
+        return;
+      }
+
+      // Mouse
+      btn.addEventListener('mousedown', (e) => { e.preventDefault(); btn.classList.add('pressed'); press(key); });
+      btn.addEventListener('mouseup',   () => { btn.classList.remove('pressed'); release(key); });
+      btn.addEventListener('mouseleave',() => { btn.classList.remove('pressed'); release(key); });
+
+      // Touch
+      btn.addEventListener('touchstart', (e) => { e.preventDefault(); btn.classList.add('pressed'); press(key); }, { passive: false });
+      btn.addEventListener('touchend',   (e) => { e.preventDefault(); btn.classList.remove('pressed'); release(key); }, { passive: false });
+      btn.addEventListener('touchcancel',() => { btn.classList.remove('pressed'); release(key); });
+    });
+
+    // Keyboard WASD / arrows also trigger the same logic
+    window.addEventListener('keydown', (e) => {
+      if (['ArrowUp','KeyW'].includes(e.code))    press('forward');
+      if (['ArrowDown','KeyS'].includes(e.code))  press('back');
+      if (['ArrowLeft','KeyA'].includes(e.code))  press('left');
+      if (['ArrowRight','KeyD'].includes(e.code)) press('right');
+      if (['Equal','NumpadAdd'].includes(e.code))    press('zoomin');
+      if (['Minus','NumpadSubtract'].includes(e.code)) press('zoomout');
+    });
+    window.addEventListener('keyup', (e) => {
+      if (['ArrowUp','KeyW'].includes(e.code))    release('forward');
+      if (['ArrowDown','KeyS'].includes(e.code))  release('back');
+      if (['ArrowLeft','KeyA'].includes(e.code))  release('left');
+      if (['ArrowRight','KeyD'].includes(e.code)) release('right');
+      if (['Equal','NumpadAdd'].includes(e.code))    release('zoomin');
+      if (['Minus','NumpadSubtract'].includes(e.code)) release('zoomout');
+    });
+  }
+
+  // Called every frame from animate() to apply camera panning
+  _applyCameraControls() {
+    if (!this._camKeys || this._camKeys.size === 0) return;
+
+    const speed = 0.45; // units per frame
+    const zoomSpeed = 0.98; // scale factor per frame for zoom
+
+    // Pan direction is relative to current camera horizontal angle
+    const camDir = new THREE.Vector3();
+    this.camera.getWorldDirection(camDir);
+    camDir.y = 0;
+    camDir.normalize();
+
+    const camRight = new THREE.Vector3();
+    camRight.crossVectors(camDir, new THREE.Vector3(0, 1, 0)).normalize();
+
+    const delta = new THREE.Vector3();
+    if (this._camKeys.has('forward')) delta.addScaledVector(camDir, speed);
+    if (this._camKeys.has('back'))    delta.addScaledVector(camDir, -speed);
+    if (this._camKeys.has('left'))    delta.addScaledVector(camRight, -speed);
+    if (this._camKeys.has('right'))   delta.addScaledVector(camRight, speed);
+
+    if (delta.lengthSq() > 0) {
+      // Clamp within terrain bounds (radius ~110)
+      const newTarget = this.controls.target.clone().add(delta);
+      const dist = Math.sqrt(newTarget.x * newTarget.x + newTarget.z * newTarget.z);
+      if (dist < 108) {
+        this.controls.target.add(delta);
+        this.camera.position.add(delta);
+      }
+    }
+
+    // Zoom: move camera closer/further from target
+    if (this._camKeys.has('zoomin')) {
+      const toTarget = this.controls.target.clone().sub(this.camera.position);
+      const currentDist = toTarget.length();
+      if (currentDist > this.controls.minDistance + 1) {
+        this.camera.position.addScaledVector(toTarget.normalize(), speed * 1.5);
+      }
+    }
+    if (this._camKeys.has('zoomout')) {
+      const toTarget = this.controls.target.clone().sub(this.camera.position);
+      const currentDist = toTarget.length();
+      if (currentDist < this.controls.maxDistance - 1) {
+        this.camera.position.addScaledVector(toTarget.normalize(), -speed * 1.5);
+      }
+    }
+  }
+
   setDayNightMode(isNight) {
     this.isNightMode = isNight;
     if (isNight) {
@@ -1345,6 +1454,7 @@ class AdventScene3D {
 
     // 1. Controls update
     if (!this.animatingCamera) {
+      this._applyCameraControls();
       this.controls.update();
     }
 
