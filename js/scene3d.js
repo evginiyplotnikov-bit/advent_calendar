@@ -417,25 +417,37 @@ class AdventScene3D {
   }
 
   createWinterVillage() {
-    // 12 Cozy Festive Houses spread across districts of the big winter town
+    // 22 Cozy Festive Houses spread across districts of the big winter town
     const houses = [
-      // Central North District
-      { x: -15, z: -16, rotY: 0.45, wallColor: 0xb91c1c, roofColor: 0x334155, scale: 1.15 }, // Резиденція Миколая
-      { x: 15, z: -16, rotY: -0.45, wallColor: 0x15803d, roofColor: 0x475569, scale: 1.1 },  // Майстерня ельфів
-      { x: -8, z: -32, rotY: 0.2, wallColor: 0x9333ea, roofColor: 0x312e81, scale: 1.0 },    // Будиночок казок
-      { x: 10, z: -32, rotY: -0.2, wallColor: 0x0f766e, roofColor: 0x1e293b, scale: 1.0 },   // Хатинка лісника
+      // Central North District (flanking the avenue to the School)
+      { x: -16, z: -16, rotY: 0.45, wallColor: 0xb91c1c, roofColor: 0x334155, scale: 1.15 }, // Резиденція Миколая
+      { x: 16, z: -16, rotY: -0.45, wallColor: 0x15803d, roofColor: 0x475569, scale: 1.1 },  // Майстерня ельфів
+      { x: -25, z: -32, rotY: 0.35, wallColor: 0x9333ea, roofColor: 0x312e81, scale: 1.0 },   // Будиночок казок
+      { x: 25, z: -32, rotY: -0.35, wallColor: 0x0f766e, roofColor: 0x1e293b, scale: 1.0 },  // Хатинка лісника
 
       // West & Lake District
       { x: -36, z: -6, rotY: 1.25, wallColor: 0xd97706, roofColor: 0x3f3f46, scale: 1.05 },  // Снігова пекарня
       { x: -55, z: -28, rotY: 0.8, wallColor: 0xbe123c, roofColor: 0x1e293b, scale: 1.1 },   // Пряникова хатинка
       { x: -58, z: 28, rotY: 2.1, wallColor: 0x0369a1, roofColor: 0x334155, scale: 1.05 },   // Будиночок на березі
       { x: -34, z: 54, rotY: 2.7, wallColor: 0x4338ca, roofColor: 0x1e293b, scale: 1.0 },    // Обсерваторія зірочок
+      { x: -76, z: -12, rotY: 1.4, wallColor: 0xb45309, roofColor: 0x334155, scale: 1.05 },  // Західна хатинка
+      { x: -72, z: 42, rotY: 2.3, wallColor: 0x0f766e, roofColor: 0x1e293b, scale: 1.0 },   // Зимова кав'ярня
+      { x: -46, z: -56, rotY: 0.55, wallColor: 0x1d4ed8, roofColor: 0x334155, scale: 1.1 },  // Будинок музики
 
       // East & South-East District
-      { x: 35, z: -6, rotY: -1.25, wallColor: 0x1d4ed8, roofColor: 0x1e293b, scale: 1.1 },   // Шкільний будиночок 6-Л
+      { x: 35, z: -6, rotY: -1.25, wallColor: 0x1d4ed8, roofColor: 0x1e293b, scale: 1.1 },   // Шкільний клуб 6-Л
       { x: 56, z: -26, rotY: -0.8, wallColor: 0xb45309, roofColor: 0x27272a, scale: 1.05 },  // Майстерня іграшок
       { x: 60, z: 26, rotY: -2.1, wallColor: 0x047857, roofColor: 0x334155, scale: 1.1 },   // Пошта Діда Мороза
-      { x: 32, z: 56, rotY: -2.7, wallColor: 0x7e22ce, roofColor: 0x1e293b, scale: 1.0 }    // Клуб сніговиків
+      { x: 32, z: 56, rotY: -2.7, wallColor: 0x7e22ce, roofColor: 0x1e293b, scale: 1.0 },   // Клуб сніговиків
+      { x: 76, z: -8, rotY: -1.5, wallColor: 0xdc2626, roofColor: 0x334155, scale: 1.05 },   // Східна садиба
+      { x: 74, z: 44, rotY: -2.3, wallColor: 0x0284c7, roofColor: 0x1e293b, scale: 1.0 },   // Крижана майстерня
+      { x: 46, z: -56, rotY: -0.55, wallColor: 0x15803d, roofColor: 0x334155, scale: 1.1 },  // Зелена хатинка
+
+      // Southern Neighborhood
+      { x: -16, z: 62, rotY: 3.0, wallColor: 0xe11d48, roofColor: 0x334155, scale: 1.05 },   // Південна садиба
+      { x: 16, z: 64, rotY: -3.0, wallColor: 0xd97706, roofColor: 0x1e293b, scale: 1.05 },   // Будинок ліхтарника
+      { x: -50, z: 68, rotY: 2.6, wallColor: 0x6d28d9, roofColor: 0x312e81, scale: 1.0 },    // Хатинка зірочок
+      { x: 52, z: 68, rotY: -2.6, wallColor: 0x059669, roofColor: 0x1e293b, scale: 1.0 }    // Святкова вітальня
     ];
 
     houses.forEach(h => {
@@ -445,6 +457,9 @@ class AdventScene3D {
       this.scene.add(house);
     });
 
+    // Grand 3D School modeled after the photo: ОЗО "СОФІЇВСЬКО-БОРЩАГІВСЬКИЙ ЛІЦЕЙ"
+    this.createLyceumSchool(0, -58);
+
     // Festive glowing street lamps along the big town paths
     const lampPositions = [
       { x: -9, z: -9 }, { x: 9, z: -9 },
@@ -453,14 +468,196 @@ class AdventScene3D {
       { x: -42, z: 18 }, { x: 42, z: 18 },
       { x: -46, z: -22 }, { x: 46, z: -22 },
       { x: -22, z: 42 }, { x: 22, z: 42 },
-      { x: 0, z: 32 }, { x: 0, z: -22 },
-      { x: -64, z: 4 }, { x: 64, z: 4 }
+      { x: 0, z: 32 }, { x: -14, z: -38 }, { x: 14, z: -38 },
+      { x: -64, z: 4 }, { x: 64, z: 4 },
+      { x: -30, z: 68 }, { x: 30, z: 68 }
     ];
     lampPositions.forEach(lp => {
       const lamp = this.createStreetLamp();
       lamp.position.set(lp.x, 0, lp.z);
       this.scene.add(lamp);
     });
+  }
+
+  // 3D School modeled on ОЗО "СОФІЇВСЬКО-БОРЩАГІВСЬКИЙ ЛІЦЕЙ" photo
+  createLyceumSchool(posX, posZ) {
+    const school = new THREE.Group();
+
+    const creamWallMat = new THREE.MeshStandardMaterial({ color: 0xf1e2b8, roughness: 0.85 });
+    const plinthMat = new THREE.MeshStandardMaterial({ color: 0x6b7280, roughness: 0.9 });
+    const brickMat = new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.85 });
+    const roofMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.8 });
+    const snowMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.9 });
+    const frameMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5 });
+    const windowGlowMat = new THREE.MeshStandardMaterial({
+      color: 0xfef08a,
+      emissive: 0xf59e0b,
+      emissiveIntensity: 0.95,
+      roughness: 0.25
+    });
+    const canopyMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.5, roughness: 0.4 });
+
+    // Paved courtyard in front of school (matching the photo's brick-tile plaza)
+    const plaza = new THREE.Mesh(
+      new THREE.BoxGeometry(44, 0.16, 18),
+      new THREE.MeshStandardMaterial({ color: 0xd6c7a9, roughness: 0.95 })
+    );
+    plaza.position.set(0, 0.08, 12);
+    plaza.receiveShadow = true;
+    school.add(plaza);
+
+    // Helper to place rows of 3-story white-framed windows
+    const addWindowGrid = (parent, cols, rows, startX, stepX, startY, stepY, zPos) => {
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const wx = startX + c * stepX;
+          const wy = startY + r * stepY;
+
+          const frame = new THREE.Mesh(new THREE.BoxGeometry(1.75, 2.05, 0.16), frameMat);
+          frame.position.set(wx, wy, zPos);
+          parent.add(frame);
+
+          const glass = new THREE.Mesh(new THREE.BoxGeometry(1.45, 1.75, 0.2), windowGlowMat);
+          glass.position.set(wx, wy, zPos + 0.02);
+          parent.add(glass);
+        }
+      }
+    };
+
+    // 1. LEFT WING (3 stories)
+    const leftWing = new THREE.Mesh(new THREE.BoxGeometry(13, 9.6, 8), creamWallMat);
+    leftWing.position.set(-13.5, 4.8, -1);
+    leftWing.castShadow = true;
+    leftWing.receiveShadow = true;
+    school.add(leftWing);
+
+    const leftRoof = new THREE.Mesh(new THREE.BoxGeometry(13.6, 0.6, 8.6), snowMat);
+    leftRoof.position.set(-13.5, 9.8, -1);
+    school.add(leftRoof);
+    addWindowGrid(school, 4, 3, -18, 3.0, 2.0, 2.8, 3.05);
+
+    // 2. RIGHT WING (3 stories + entrance canopy + colorful wall mural)
+    const rightWing = new THREE.Mesh(new THREE.BoxGeometry(15, 9.6, 8.5), creamWallMat);
+    rightWing.position.set(13.5, 4.8, 0.5);
+    rightWing.castShadow = true;
+    rightWing.receiveShadow = true;
+    school.add(rightWing);
+
+    const rightPlinth = new THREE.Mesh(new THREE.BoxGeometry(15.2, 0.9, 8.7), plinthMat);
+    rightPlinth.position.set(13.5, 0.45, 0.5);
+    school.add(rightPlinth);
+
+    const rightRoof = new THREE.Mesh(new THREE.BoxGeometry(15.6, 0.6, 9.1), snowMat);
+    rightRoof.position.set(13.5, 9.8, 0.5);
+    school.add(rightRoof);
+    addWindowGrid(school, 5, 3, 7.5, 3.0, 2.1, 2.8, 4.8);
+
+    // Metal entrance canopy & ramp on right wing (as in photo)
+    const canopy = new THREE.Mesh(new THREE.BoxGeometry(10.5, 0.16, 2.2), canopyMat);
+    canopy.position.set(14.5, 3.3, 5.8);
+    canopy.rotation.x = 0.15;
+    school.add(canopy);
+
+    // Colorful geometric circle mural on right side wall (blue, orange, yellow, green from photo)
+    [
+      { color: 0x3b82f6, r: 1.5, y: 6.2, z: -0.5 },
+      { color: 0xf97316, r: 0.95, y: 4.3, z: 2.2 },
+      { color: 0xeab308, r: 0.8, y: 7.4, z: 2.5 },
+      { color: 0xef4444, r: 1.1, y: 2.3, z: 0.8 }
+    ].forEach(m => {
+      const circle = new THREE.Mesh(
+        new THREE.CylinderGeometry(m.r, m.r, 0.12, 20),
+        new THREE.MeshStandardMaterial({ color: m.color, roughness: 0.6 })
+      );
+      circle.rotation.z = Math.PI / 2;
+      circle.position.set(21.05, m.y, m.z);
+      school.add(circle);
+    });
+
+    // 3. CENTRAL ENTRANCE WING (protruding gabled block with brick-pillared portico)
+    const centerWing = new THREE.Mesh(new THREE.BoxGeometry(10.5, 10.2, 10.5), creamWallMat);
+    centerWing.position.set(0, 5.1, 1.5);
+    centerWing.castShadow = true;
+    centerWing.receiveShadow = true;
+    school.add(centerWing);
+
+    // Gabled roof on central wing
+    const centerGable = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 7.6, 2.8, 4), roofMat);
+    centerGable.rotation.y = Math.PI / 4;
+    centerGable.scale.set(1.0, 1.0, 1.0);
+    centerGable.position.set(0, 11.4, 1.5);
+    school.add(centerGable);
+
+    const centerSnowCap = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 7.8, 2.6, 4), snowMat);
+    centerSnowCap.rotation.y = Math.PI / 4;
+    centerSnowCap.position.set(0, 11.55, 1.5);
+    school.add(centerSnowCap);
+
+    // 4 Brick pillars at central entrance portico (like in photo)
+    [-4.2, -1.4, 1.4, 4.2].forEach(px => {
+      const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.75, 2.8, 0.75), brickMat);
+      pillar.position.set(px, 1.4, 6.85);
+      pillar.castShadow = true;
+      school.add(pillar);
+    });
+
+    // Entrance doors behind pillars
+    const schoolDoor = new THREE.Mesh(
+      new THREE.BoxGeometry(2.6, 2.5, 0.25),
+      new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.6 })
+    );
+    schoolDoor.position.set(0, 1.25, 6.6);
+    school.add(schoolDoor);
+
+    // Large 2nd & 3rd floor windows on central wing
+    addWindowGrid(school, 3, 2, -3.0, 3.0, 5.0, 3.0, 6.8);
+
+    // 4. BIG GLOWING SIGN: ОЗО "СОФІЇВСЬКО-БОРЩАГІВСЬКИЙ ЛІЦЕЙ"
+    const signCanvas = document.createElement('canvas');
+    signCanvas.width = 1024;
+    signCanvas.height = 180;
+    const sctx = signCanvas.getContext('2d');
+
+    sctx.fillStyle = '#1e3a8a';
+    sctx.beginPath();
+    sctx.roundRect(8, 8, 1008, 164, 24);
+    sctx.fill();
+
+    sctx.strokeStyle = '#fde047';
+    sctx.lineWidth = 8;
+    sctx.stroke();
+
+    sctx.fillStyle = '#ffffff';
+    sctx.font = 'bold 44px "Montserrat", sans-serif';
+    sctx.textAlign = 'center';
+    sctx.textBaseline = 'middle';
+    sctx.fillText('ОЗО "СОФІЇСЬКО БОРЩАГІВСЬКИЙ ЛІЦЕЙ"', 512, 74);
+
+    sctx.fillStyle = '#fde047';
+    sctx.font = 'bold 28px "Montserrat", sans-serif';
+    sctx.fillText('⭐ 6-Л «МАЙБУТНІ ЗІРОЧКИ» • З НОВИМ РОКОМ! 🎄', 512, 130);
+
+    const signTex = new THREE.CanvasTexture(signCanvas);
+    const signBoard = new THREE.Mesh(
+      new THREE.PlaneGeometry(13.5, 2.4),
+      new THREE.MeshBasicMaterial({ map: signTex })
+    );
+    signBoard.position.set(0, 10.6, 7.05);
+    school.add(signBoard);
+
+    // Festive glowing holiday lights along school cornice
+    const lightColors = [0xff0000, 0x00ff00, 0xffd700, 0x3b82f6];
+    for (let lx = -19; lx <= 19; lx += 2.2) {
+      const bulb = new THREE.Mesh(
+        new THREE.SphereGeometry(0.18, 8, 8),
+        new THREE.MeshBasicMaterial({ color: lightColors[Math.abs(Math.round(lx)) % lightColors.length] })
+      );
+      bulb.position.set(lx, 9.45, lx > -6 && lx < 6 ? 6.9 : 4.9);
+      school.add(bulb);
+    }
+
+    school.position.set(posX, 0, posZ);
+    this.scene.add(school);
   }
 
   buildCozyHouse(wallColor, roofColor, scale = 1) {
@@ -769,7 +966,7 @@ class AdventScene3D {
       { x: 18, z: 72 },   // Day 27: southern pine clearing
       { x: -58, z: 52 },  // Day 28: far south-west drift
       { x: 58, z: 50 },   // Day 29: far south-east drift
-      { x: 0, z: -55 },   // Day 30: secret northern clearing
+      { x: 0, z: -38 },   // Day 30: right in front of the Lyceum School courtyard!
       { x: 0, z: 5.5 }    // Day 31: Place of Honor in front of the giant Christmas tree
     ];
     return spots.slice(0, count).map(s => ({ x: s.x, z: s.z, y: 0 }));

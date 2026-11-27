@@ -72,22 +72,23 @@ class Character3DFactory {
     return root;
   }
 
-  // Helper for expressive realistic eyes + rosy winter cheeks
+  // Helper for expressive realistic eyes + eyebrows + rosy winter cheeks + warm smile
   static addCuteEyes(parent, headY, zOffset = 0.44, eyeDistance = 0.22) {
     const scleraMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.25 });
     const eyeMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.12, metalness: 0.1 });
     const pupilMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
     const blushMat = new THREE.MeshStandardMaterial({ color: 0xfb7185, roughness: 0.8, transparent: true, opacity: 0.65 });
+    const browMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.7 });
 
-    [-eyeDistance, eyeDistance].forEach(x => {
+    [-eyeDistance, eyeDistance].forEach((x, idx) => {
       // Subtle eye socket / sclera rim
-      const sclera = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 12), scleraMat);
+      const sclera = new THREE.Mesh(new THREE.SphereGeometry(0.1, 14, 14), scleraMat);
       sclera.position.set(x, headY, zOffset - 0.015);
       sclera.scale.set(1.0, 1.15, 0.6);
       parent.add(sclera);
 
       // Glossy dark iris/pupil
-      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.08, 12, 12), eyeMat);
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.08, 14, 14), eyeMat);
       eye.position.set(x, headY, zOffset + 0.01);
       parent.add(eye);
 
@@ -96,12 +97,28 @@ class Character3DFactory {
       sparkle.position.set(x + 0.025, headY + 0.03, zOffset + 0.07);
       parent.add(sparkle);
 
+      // Expressive friendly eyebrow
+      const brow = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.035, 0.04), browMat);
+      brow.position.set(x, headY + 0.135, zOffset + 0.02);
+      brow.rotation.z = idx === 0 ? 0.12 : -0.12;
+      parent.add(brow);
+
       // Rosy winter cheek
-      const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 10), blushMat);
-      cheek.position.set(x * 1.35, headY - 0.14, zOffset - 0.04);
-      cheek.scale.set(1.1, 0.7, 0.5);
+      const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.08, 12, 12), blushMat);
+      cheek.position.set(x * 1.38, headY - 0.14, zOffset - 0.03);
+      cheek.scale.set(1.15, 0.72, 0.5);
       parent.add(cheek);
     });
+
+    // Cute friendly smile arc
+    const smileMat = new THREE.MeshStandardMaterial({ color: 0x7f1d1d, roughness: 0.4 });
+    const smile = new THREE.Mesh(
+      new THREE.TorusGeometry(0.11, 0.024, 8, 16, Math.PI),
+      smileMat
+    );
+    smile.rotation.x = Math.PI;
+    smile.position.set(0, headY - 0.16, zOffset + 0.03);
+    parent.add(smile);
   }
 
   // Articulated winter arms with cozy mittens
@@ -164,6 +181,19 @@ class Character3DFactory {
     const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.14, 0.08), buckleMat);
     buckle.position.set(0, 0.82, 0.51);
     root.add(buckle);
+
+    // Golden winter coat buttons down the chest
+    [1.02, 1.24].forEach(by => {
+      const btn = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 10), buckleMat);
+      btn.position.set(0, by, 0.5);
+      root.add(btn);
+    });
+
+    // Fluffy winter hem trim at bottom of coat
+    const hemTrim = new THREE.Mesh(new THREE.TorusGeometry(0.51, 0.065, 8, 20), furMat);
+    hemTrim.rotation.x = Math.PI / 2;
+    hemTrim.position.y = 0.58;
+    root.add(hemTrim);
   }
 
   // Customizable Hats & Accessories
