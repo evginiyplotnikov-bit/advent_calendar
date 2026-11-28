@@ -11,13 +11,18 @@ const crypto = require('crypto');
 const PORT = process.env.PORT || 8080;
 const PUBLIC_DIR = __dirname;
 const DATA_FILE = path.join(__dirname, 'data', 'profiles.json');
+const SUBMISSIONS_FILE = path.join(__dirname, 'data', 'submissions.json');
+const ADMIN_PIN = process.env.ADMIN_PIN || '2026';
 
-// Ensure profiles.json exists
+// Ensure profiles.json & submissions.json exist
 if (!fs.existsSync(path.dirname(DATA_FILE))) {
   fs.mkdirSync(path.dirname(DATA_FILE), { recursive: true });
 }
 if (!fs.existsSync(DATA_FILE)) {
   fs.writeFileSync(DATA_FILE, JSON.stringify({}, null, 2), 'utf-8');
+}
+if (!fs.existsSync(SUBMISSIONS_FILE)) {
+  fs.writeFileSync(SUBMISSIONS_FILE, JSON.stringify([], null, 2), 'utf-8');
 }
 
 function loadProfiles() {
@@ -33,6 +38,23 @@ function saveProfiles(profiles) {
     fs.writeFileSync(DATA_FILE, JSON.stringify(profiles, null, 2), 'utf-8');
   } catch (e) {
     console.error('Error saving profiles:', e);
+  }
+}
+
+function loadSubmissions() {
+  try {
+    const arr = JSON.parse(fs.readFileSync(SUBMISSIONS_FILE, 'utf-8'));
+    return Array.isArray(arr) ? arr : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function saveSubmissions(subs) {
+  try {
+    fs.writeFileSync(SUBMISSIONS_FILE, JSON.stringify(subs, null, 2), 'utf-8');
+  } catch (e) {
+    console.error('Error saving submissions:', e);
   }
 }
 
@@ -388,6 +410,226 @@ const server = http.createServer((req, res) => {
     const list = Object.values(profiles).sort((a, b) => (b.xp || 0) - (a.xp || 0));
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({ success: true, leaderboard: list }));
+    return;
+  }
+
+  // REST API: Student submits screenshot proof for a day
+  if (pathname === '/api/submissions' && req.method === 'POST') {
+    let body = '';
+    let tooLarge = false;
+    req.on('data', chunk => {
+      body += chunk;
+      if (body.length > 2.5 * 1024 * 1024) {
+        tooLarge = true;
+        res.writeHead(413, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: false, error: 'Файл занадто великий (макс 2 МБ)' }));
+        req.destroy();
+      }
+    });
+    req.on('end', () => {
+      if (tooLarge) return;
+      try {
+        const data = JSON.parse(body);
+        const studentName = (data.studentName || '').trim().substring(0, 30);
+        const day = parseInt(data.day, 10);
+        const xp = parseInt(data.xp, 10) || 50;
+        const avatar = data.avatar || '⭐';
+        const imageData = data.imageData || '';
+
+        if (!studentName || !day || day < 1 || day > 31 || !imageData.startsWith('data:image/')) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ success: false, error: 'Потрібне імʼя, день та скріншот зображення' }));
+          return;
+        }
+
+        const subs = loadSubmissions();
+        const existingIdx = subs.findIndex(
+          s => s.studentName.toLowerCase() === studentName.toLowerCase() && s.day === day
+        );
+
+        if (existingIdx !== -1 && subs[existingIdx].status === 'approved') {
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ success: true, submission: subs[existingIdx], alreadyApproved: true }));
+          return;
+        }
+
+        const submission = {
+          id: existingIdx !== -1 ? subs[existingIdx].id : ('sub_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6)),
+          studentName,
+          avatar,
+          day,
+          xp,
+          imageData,
+          status: 'pending',
+          submittedAt: new Date().toISOString(),
+          reviewedAt: null,
+          rejectReason: ''
+        };
+
+        if (existingIdx !== -1) {
+          subs[existingIdx] = submission;
+        } else {
+          subs.push(submission);
+        }
+        saveSubmissions(subs);
+
+        // Notify connected clients (e.g. open Admin panel)
+        broadcast({
+          type: 'new_submission',
+          studentName,
+          avatar,
+          day
+        });
+
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({
+          success: true,
+          submission: { ...submission, imageData: undefined }
+        }));
+      } catch (err) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: false, error: 'Invalid JSON' }));
+      }
+    });
+    return;
+  }
+
+  // REST API: Student checks their own submission statuses
+  if (pathname === '/api/submissions/my' && req.method === 'GET') {
+    const studentName = (urlObj.searchParams.get('name') || '').trim().toLowerCase();
+    const subs = loadSubmissions();
+    const mine = subs
+      .filter(s => s.studentName.toLowerCase() === studentName)
+      .map(s => ({
+        id: s.id,
+        day: s.day,
+        status: s.status,
+        submittedAt: s.submittedAt,
+        reviewedAt: s.reviewedAt,
+        rejectReason: s.rejectReason || ''
+      }));
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ success: true, submissions: mine }));
+    return;
+  }
+
+  // REST API: Admin gets all submissions (requires PIN)
+  if (pathname === '/api/admin/submissions' && req.method === 'GET') {
+    const pin = req.headers['x-admin-pin'] || urlObj.searchParams.get('pin') || '';
+    if (pin !== ADMIN_PIN) {
+      res.writeHead(401, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ success: false, error: 'Невірний ПІН-код адміна' }));
+      return;
+    }
+
+    const subs = loadSubmissions();
+    const order = { pending: 0, rejected: 1, approved: 2 };
+    const sorted = subs.slice().sort((a, b) => {
+      const oa = order[a.status] ?? 9;
+      const ob = order[b.status] ?? 9;
+      if (oa !== ob) return oa - ob;
+      return new Date(b.submittedAt) - new Date(a.submittedAt);
+    });
+
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ success: true, submissions: sorted }));
+    return;
+  }
+
+  // REST API: Admin approves or rejects a submission and issues reward
+  if (pathname === '/api/admin/review' && req.method === 'POST') {
+    let body = '';
+    req.on('data', chunk => (body += chunk));
+    req.on('end', () => {
+      try {
+        const data = JSON.parse(body);
+        const pin = req.headers['x-admin-pin'] || data.pin || '';
+        if (pin !== ADMIN_PIN) {
+          res.writeHead(401, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ success: false, error: 'Невірний ПІН-код адміна' }));
+          return;
+        }
+
+        const { id, action, reason } = data;
+        if (!id || !['approve', 'reject'].includes(action)) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ success: false, error: 'Invalid parameters' }));
+          return;
+        }
+
+        const subs = loadSubmissions();
+        const sub = subs.find(s => s.id === id);
+        if (!sub) {
+          res.writeHead(404, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ success: false, error: 'Заявку не знайдено' }));
+          return;
+        }
+
+        const wasApproved = sub.status === 'approved';
+        sub.status = action === 'approve' ? 'approved' : 'rejected';
+        sub.reviewedAt = new Date().toISOString();
+        sub.rejectReason = action === 'reject' ? (reason || 'Скрін не підійшов, спробуй ще раз') : '';
+        saveSubmissions(subs);
+
+        let updatedProfile = null;
+        if (action === 'approve' && !wasApproved) {
+          const profiles = loadProfiles();
+          const key = Object.keys(profiles).find(k => k.toLowerCase() === sub.studentName.toLowerCase()) || sub.studentName;
+          const prof = profiles[key] || {
+            name: sub.studentName,
+            avatar: sub.avatar || '⭐',
+            completedDays: [],
+            xp: 0
+          };
+          if (!Array.isArray(prof.completedDays)) prof.completedDays = [];
+          if (!prof.completedDays.includes(sub.day)) {
+            prof.completedDays.push(sub.day);
+            prof.xp = (prof.xp || 0) + (sub.xp || 50);
+          }
+          prof.updatedAt = new Date().toISOString();
+          profiles[key] = prof;
+          saveProfiles(profiles);
+          updatedProfile = prof;
+
+          // Update any online WebSocket client for this student
+          for (const [, c] of clients) {
+            if (c.name && c.name.toLowerCase() === sub.studentName.toLowerCase()) {
+              c.completedCount = prof.completedDays.length;
+              broadcast({
+                type: 'task_completed_announce',
+                id: c.id,
+                name: c.name,
+                avatar: c.avatar,
+                day: sub.day,
+                xp: sub.xp
+              });
+            }
+          }
+          broadcastRoster();
+        }
+
+        broadcast({
+          type: 'submission_reviewed',
+          studentName: sub.studentName,
+          day: sub.day,
+          status: sub.status,
+          xp: sub.xp,
+          rejectReason: sub.rejectReason,
+          completedDays: updatedProfile ? updatedProfile.completedDays : null,
+          totalXp: updatedProfile ? updatedProfile.xp : null
+        });
+
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({
+          success: true,
+          submission: { ...sub, imageData: undefined },
+          profile: updatedProfile
+        }));
+      } catch (err) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: false, error: 'Invalid JSON' }));
+      }
+    });
     return;
   }
 

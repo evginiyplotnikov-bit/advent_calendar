@@ -196,6 +196,18 @@ class ClassMultiplayer {
           this.celebratePlayer(celebrant.mesh);
         }
         break;
+
+      case 'submission_reviewed':
+        if (this.onSubmissionReviewed) {
+          this.onSubmissionReviewed(msg);
+        }
+        break;
+
+      case 'new_submission':
+        if (this.onNewSubmission) {
+          this.onNewSubmission(msg);
+        }
+        break;
     }
   }
 

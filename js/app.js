@@ -21,6 +21,9 @@ class AdventApp {
     this.scene3D = null;
     this.multiplayer = null;
     this.activeDay = null;
+    this.pendingProofDataUrl = null;
+    this.mySubmissions = {};
+    this.adminPin = sessionStorage.getItem("advent_admin_pin") || "";
 
     // Date in December
     const now = new Date();
@@ -169,9 +172,61 @@ class AdventApp {
       this.multiplayer.onToast = (text) => {
         this.showToast(text);
       };
+
+      this.multiplayer.onSubmissionReviewed = (msg) => {
+        if (!msg || !msg.studentName || !this.studentProfile.name) return;
+        if (msg.studentName.toLowerCase() !== this.studentProfile.name.trim().toLowerCase()) return;
+
+        this.mySubmissions[msg.day] = {
+          day: msg.day,
+          status: msg.status,
+          rejectReason: msg.rejectReason || ""
+        };
+
+        if (msg.status === "approved") {
+          if (Array.isArray(msg.completedDays)) {
+            this.studentProfile.completedDays = msg.completedDays;
+          } else if (!this.studentProfile.completedDays.includes(msg.day)) {
+            this.studentProfile.completedDays.push(msg.day);
+          }
+          if (typeof msg.totalXp === "number") {
+            this.studentProfile.xp = msg.totalXp;
+          } else {
+            this.studentProfile.xp = (this.studentProfile.xp || 0) + (msg.xp || 50);
+          }
+          this.saveStudentProfile(false);
+          this.updateStatsUI();
+          this.updateAllDaysStatus();
+          this.checkAchievements();
+
+          if (window.holidayAudio) window.holidayAudio.playSuccess();
+          if (typeof confetti === "function") {
+            confetti({ particleCount: 140, spread: 85, origin: { y: 0.6 } });
+          }
+          this.showToast(`🏆 Адмін підтвердив День ${msg.day}! Нагорода +${msg.xp} XP видана!`);
+        } else if (msg.status === "rejected") {
+          this.showToast(`❌ Скрін за День ${msg.day} відхилено: ${msg.rejectReason || "спробуй ще раз"}`);
+        }
+
+        if (this.activeDay === msg.day && document.getElementById("day-modal").classList.contains("active")) {
+          this.openDayModal(msg.day);
+        }
+      };
+
+      this.multiplayer.onNewSubmission = (msg) => {
+        const adminModal = document.getElementById("admin-modal");
+        if (adminModal && adminModal.classList.contains("active") && this.adminPin) {
+          this.loadAdminSubmissions();
+        }
+        if (this.adminPin) {
+          this.showToast(`📸 Новий скрін від ${msg.studentName} (День ${msg.day})!`);
+        }
+      };
     } else {
       this.multiplayer.updateProfile(this.studentProfile);
     }
+
+    this.fetchMySubmissions();
 
     const modal = document.getElementById("login-modal");
     if (modal) modal.classList.remove("active");
@@ -291,9 +346,13 @@ class AdventApp {
       const card = document.getElementById(`grid-card-${day}`);
       if (card) {
         card.classList.remove("today", "completed", "locked");
+        const sub = this.mySubmissions ? this.mySubmissions[day] : null;
         if (completed) {
           card.classList.add("completed");
           card.querySelector(".card-status-badge").textContent = "✓";
+        } else if (sub && sub.status === "pending") {
+          card.classList.add("today");
+          card.querySelector(".card-status-badge").textContent = "⏳";
         } else if (unlocked) {
           if (day === this.simulatedDay) {
             card.classList.add("today");
@@ -424,13 +483,56 @@ class AdventApp {
       document.getElementById("modal-elf-tip").textContent = dayData.elfTip;
       document.getElementById("modal-joke-text").textContent = dayData.joke;
 
+      // Reset proof picker state
+      this.pendingProofDataUrl = null;
+      const proofInput = document.getElementById("modal-proof-input");
+      const previewWrap = document.getElementById("proof-preview-wrap");
+      const previewImg = document.getElementById("proof-preview-img");
+      const pickerArea = document.getElementById("proof-picker-area");
+      const statusBanner = document.getElementById("proof-status-banner");
       const completeBtn = document.getElementById("modal-btn-complete");
-      if (isCompleted) {
+
+      if (proofInput) proofInput.value = "";
+      if (previewWrap) previewWrap.style.display = "none";
+      if (previewImg) previewImg.src = "";
+
+      const sub = this.mySubmissions[day];
+      completeBtn.classList.remove("is-done", "is-pending");
+
+      if (isCompleted || (sub && sub.status === "approved")) {
+        if (pickerArea) pickerArea.style.display = "none";
+        if (statusBanner) {
+          statusBanner.style.display = "block";
+          statusBanner.className = "proof-status-banner approved";
+          statusBanner.textContent = "✅ Скрін підтверджено адміном! Нагороду (+XP) видано.";
+        }
+        completeBtn.disabled = true;
         completeBtn.classList.add("is-done");
-        completeBtn.innerHTML = `<span>✓ Завдання виконано!</span>`;
+        completeBtn.innerHTML = `<span>✓ Завдання виконано! Нагороду видано</span>`;
+      } else if (sub && sub.status === "pending") {
+        if (pickerArea) pickerArea.style.display = "flex";
+        if (statusBanner) {
+          statusBanner.style.display = "block";
+          statusBanner.className = "proof-status-banner pending";
+          statusBanner.textContent = "⏳ Скріншот надіслано! Очікує перевірки адміна для видачі нагороди.";
+        }
+        completeBtn.disabled = true;
+        completeBtn.classList.add("is-pending");
+        completeBtn.innerHTML = `<span>⏳ Очікує перевірки адміна...</span>`;
+      } else if (sub && sub.status === "rejected") {
+        if (pickerArea) pickerArea.style.display = "flex";
+        if (statusBanner) {
+          statusBanner.style.display = "block";
+          statusBanner.className = "proof-status-banner rejected";
+          statusBanner.textContent = `❌ Відхилено: ${sub.rejectReason || "Скрін не підійшов"}. Прикріпи новий скріншот!`;
+        }
+        completeBtn.disabled = true;
+        completeBtn.innerHTML = `<span>📸 Прикріпи новий скріншот!</span>`;
       } else {
-        completeBtn.classList.remove("is-done");
-        completeBtn.innerHTML = `<span>🎉 Я виконав(ла) це завдання! (+${dayData.xp} XP)</span>`;
+        if (pickerArea) pickerArea.style.display = "flex";
+        if (statusBanner) statusBanner.style.display = "none";
+        completeBtn.disabled = true;
+        completeBtn.innerHTML = `<span>📸 Спочатку прикріпи скріншот!</span>`;
       }
     } else {
       unlockedContent.style.display = "none";
@@ -446,49 +548,84 @@ class AdventApp {
     document.querySelectorAll(".modal-backdrop").forEach(m => m.classList.remove("active"));
   }
 
+  // Submit screenshot proof for a day — no instant XP, waits for admin approval
   markDayComplete(day) {
-    if (!this.studentProfile.completedDays) this.studentProfile.completedDays = [];
-    if (this.studentProfile.completedDays.includes(day)) return;
+    if (!this.studentProfile.name) return;
+    if (!this.pendingProofDataUrl) {
+      this.showToast("📸 Прикріпи скріншот, щоб надіслати завдання!");
+      return;
+    }
 
     const dayData = ADVENT_DAYS.find(d => d.day === day);
     if (!dayData) return;
 
-    this.studentProfile.completedDays.push(day);
-    this.studentProfile.xp = (this.studentProfile.xp || 0) + dayData.xp;
-
-    this.saveStudentProfile(true);
-
-    if (window.holidayAudio) {
-      window.holidayAudio.playSuccess();
-    }
-
-    if (typeof confetti === "function") {
-      confetti({
-        particleCount: 120,
-        spread: 80,
-        origin: { y: 0.6 }
-      });
-    }
-
-    // Broadcast through multiplayer to all classmates!
-    if (this.multiplayer) {
-      this.multiplayer.sendTaskComplete(day, dayData.xp);
-      if (this.multiplayer.localPlayerMesh) {
-        this.multiplayer.celebratePlayer(this.multiplayer.localPlayerMesh);
-      }
-    }
-
-    this.updateStatsUI();
-    this.updateAllDaysStatus();
-    this.checkAchievements();
-
     const completeBtn = document.getElementById("modal-btn-complete");
     if (completeBtn) {
-      completeBtn.classList.add("is-done");
-      completeBtn.innerHTML = `<span>✓ Чудово! Завдання зараховано!</span>`;
+      completeBtn.disabled = true;
+      completeBtn.innerHTML = `<span>⏳ Надсилаю скрін...</span>`;
     }
 
-    this.showToast(`🎉 Молодець, ${this.studentProfile.name}! Отримано +${dayData.xp} XP!`);
+    const payload = {
+      studentName: this.studentProfile.name,
+      avatar: this.studentProfile.avatar,
+      day,
+      xp: dayData.xp,
+      imageData: this.pendingProofDataUrl
+    };
+
+    fetch("/api/submissions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    })
+      .then(r => r.json())
+      .then(data => {
+        if (data.success) {
+          if (data.alreadyApproved) {
+            this.showToast(`✅ Вже підтверджено адміном!`);
+          } else {
+            this.mySubmissions[day] = {
+              day,
+              status: "pending",
+              rejectReason: ""
+            };
+            this.showToast(`📸 Скрін за День ${day} надіслано адміну! Очікуй підтвердження.`);
+          }
+          this.openDayModal(day);
+        } else {
+          this.showToast(`❌ Помилка: ${data.error || "Невідома помилка"}`);
+          if (completeBtn) {
+            completeBtn.disabled = false;
+            completeBtn.innerHTML = `<span>📸 Надіслати скрін ще раз</span>`;
+          }
+        }
+      })
+      .catch(err => {
+        console.error("Submission error:", err);
+        this.showToast("❌ Помилка мережі. Спробуй ще раз.");
+        if (completeBtn) {
+          completeBtn.disabled = false;
+          completeBtn.innerHTML = `<span>📸 Надіслати скрін ще раз</span>`;
+        }
+      });
+  }
+
+  // Fetch my own submissions statuses from server
+  fetchMySubmissions() {
+    if (!this.studentProfile.name) return;
+    const name = encodeURIComponent(this.studentProfile.name.trim());
+    fetch(`/api/submissions/my?name=${name}`)
+      .then(r => r.json())
+      .then(data => {
+        if (data.success && Array.isArray(data.submissions)) {
+          this.mySubmissions = {};
+          data.submissions.forEach(s => {
+            this.mySubmissions[s.day] = s;
+          });
+          this.updateAllDaysStatus();
+        }
+      })
+      .catch(() => {});
   }
 
   checkAchievements() {
@@ -661,6 +798,64 @@ class AdventApp {
         }
       });
     }
+
+    // Proof Screenshot Upload
+    const proofInput = document.getElementById("modal-proof-input");
+    if (proofInput) {
+      proofInput.addEventListener("change", (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+
+        if (!file.type.startsWith("image/")) {
+          this.showToast("❌ Обери зображення (jpg, png, скрін)!");
+          proofInput.value = "";
+          return;
+        }
+
+        if (file.size > 2 * 1024 * 1024) {
+          this.showToast("📏 Файл завеликий! Макс 2 МБ.");
+          proofInput.value = "";
+          return;
+        }
+
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          this.pendingProofDataUrl = ev.target.result;
+          const previewWrap = document.getElementById("proof-preview-wrap");
+          const previewImg = document.getElementById("proof-preview-img");
+          if (previewWrap) previewWrap.style.display = "flex";
+          if (previewImg) previewImg.src = this.pendingProofDataUrl;
+
+          const btn = document.getElementById("modal-btn-complete");
+          if (btn) {
+            btn.disabled = false;
+            btn.classList.remove("is-done", "is-pending");
+            btn.innerHTML = `<span>📤 Надіслати скріншот адміну</span>`;
+          }
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    // Clear proof preview
+    const proofClearBtn = document.getElementById("proof-clear-btn");
+    if (proofClearBtn) {
+      proofClearBtn.addEventListener("click", () => {
+        this.pendingProofDataUrl = null;
+        const previewWrap = document.getElementById("proof-preview-wrap");
+        if (previewWrap) previewWrap.style.display = "none";
+        const inp = document.getElementById("modal-proof-input");
+        if (inp) inp.value = "";
+        const btn = document.getElementById("modal-btn-complete");
+        if (btn) {
+          btn.disabled = true;
+          btn.innerHTML = `<span>📸 Спочатку прикріпи скріншот!</span>`;
+        }
+      });
+    }
+
+    // ===== Admin Panel (hidden, opened via /admin or secret URL param) =====
+    this._setupAdminPanel();
 
     // Share Button
     const shareBtn = document.getElementById("modal-btn-share");
@@ -850,6 +1045,271 @@ class AdventApp {
       })
       .catch(() => {
         list.innerHTML = `<div style="text-align:center; padding: 20px; color: var(--text-muted);">Ви в автономному режимі. Твій результат: ${this.studentProfile.xp} XP!</div>`;
+      });
+  }
+  // ===== Admin Panel Implementation =====
+  _setupAdminPanel() {
+    const adminBtn = document.getElementById("btn-admin-modal");
+    if (adminBtn) {
+      adminBtn.addEventListener("click", () => this.openAdminModal());
+    }
+
+    // Secret shortcut: Ctrl+Shift+A
+    window.addEventListener("keydown", (e) => {
+      if (e.ctrlKey && e.shiftKey && (e.key === "A" || e.key === "a" || e.code === "KeyA")) {
+        e.preventDefault();
+        this.openAdminModal();
+      }
+    });
+
+    // Logo triple click
+    const logoArea = document.querySelector(".logo-area");
+    if (logoArea) {
+      let clicks = 0;
+      let timer = null;
+      logoArea.addEventListener("click", () => {
+        clicks++;
+        clearTimeout(timer);
+        timer = setTimeout(() => { clicks = 0; }, 1200);
+        if (clicks >= 3) {
+          clicks = 0;
+          this.openAdminModal();
+        }
+      });
+    }
+
+    // Auto-open if ?admin in URL
+    if (window.location.search.includes("admin") || window.location.hash.includes("admin") || window.location.pathname.includes("admin")) {
+      setTimeout(() => this.openAdminModal(), 600);
+    }
+
+    // PIN submit
+    const pinInput = document.getElementById("admin-pin-input");
+    const pinSubmit = document.getElementById("admin-pin-submit");
+    const submitPin = () => {
+      const pin = (pinInput ? pinInput.value : "").trim();
+      if (!pin) return;
+      this.verifyAndLoginAdmin(pin);
+    };
+
+    if (pinSubmit) pinSubmit.addEventListener("click", submitPin);
+    if (pinInput) {
+      pinInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") submitPin();
+      });
+    }
+
+    // Refresh button
+    const refreshBtn = document.getElementById("admin-refresh-btn");
+    if (refreshBtn) {
+      refreshBtn.addEventListener("click", () => this.loadAdminSubmissions());
+    }
+
+    // Lightbox close
+    const lightbox = document.getElementById("image-lightbox");
+    const lightboxClose = document.getElementById("lightbox-close");
+    if (lightboxClose) {
+      lightboxClose.addEventListener("click", () => {
+        if (lightbox) lightbox.classList.remove("active");
+      });
+    }
+    if (lightbox) {
+      lightbox.addEventListener("click", (e) => {
+        if (e.target === lightbox) lightbox.classList.remove("active");
+      });
+    }
+  }
+
+  openAdminModal() {
+    const modal = document.getElementById("admin-modal");
+    if (!modal) return;
+    const loginBox = document.getElementById("admin-login-box");
+    const content = document.getElementById("admin-panel-content");
+    const pinErr = document.getElementById("admin-pin-error");
+    if (pinErr) pinErr.style.display = "none";
+
+    if (this.adminPin) {
+      if (loginBox) loginBox.style.display = "none";
+      if (content) content.style.display = "flex";
+      this.loadAdminSubmissions();
+    } else {
+      if (loginBox) loginBox.style.display = "flex";
+      if (content) content.style.display = "none";
+      const pinInp = document.getElementById("admin-pin-input");
+      if (pinInp) {
+        pinInp.value = "";
+        setTimeout(() => pinInp.focus(), 150);
+      }
+    }
+    modal.classList.add("active");
+  }
+
+  verifyAndLoginAdmin(pin) {
+    const pinErr = document.getElementById("admin-pin-error");
+    if (pinErr) pinErr.style.display = "none";
+
+    fetch(`/api/admin/submissions?pin=${encodeURIComponent(pin)}`)
+      .then(r => r.json())
+      .then(data => {
+        if (data.success) {
+          this.adminPin = pin;
+          sessionStorage.setItem("advent_admin_pin", pin);
+          const loginBox = document.getElementById("admin-login-box");
+          const content = document.getElementById("admin-panel-content");
+          if (loginBox) loginBox.style.display = "none";
+          if (content) content.style.display = "flex";
+          this.renderAdminSubmissions(data.submissions || []);
+          this.showToast("🛡️ Вхід в панель вчителя успішний!");
+        } else {
+          if (pinErr) {
+            pinErr.textContent = data.error || "Невірний ПІН-код!";
+            pinErr.style.display = "block";
+          }
+        }
+      })
+      .catch(() => {
+        if (pinErr) {
+          pinErr.textContent = "Помилка зв'язку з сервером.";
+          pinErr.style.display = "block";
+        }
+      });
+  }
+
+  loadAdminSubmissions() {
+    if (!this.adminPin) return;
+    const list = document.getElementById("admin-submissions-list");
+    if (list) list.innerHTML = `<div style="text-align: center; padding: 20px; color: var(--text-muted);">Завантаження скріншотів...</div>`;
+
+    fetch(`/api/admin/submissions?pin=${encodeURIComponent(this.adminPin)}`)
+      .then(r => r.json())
+      .then(data => {
+        if (data.success) {
+          this.renderAdminSubmissions(data.submissions || []);
+        } else {
+          if (data.error && data.error.includes("ПІН")) {
+            this.adminPin = "";
+            sessionStorage.removeItem("advent_admin_pin");
+            this.openAdminModal();
+          }
+        }
+      })
+      .catch(() => {
+        if (list) list.innerHTML = `<div style="text-align: center; color: #f87171;">Помилка завантаження скріншотів.</div>`;
+      });
+  }
+
+  renderAdminSubmissions(subs) {
+    const list = document.getElementById("admin-submissions-list");
+    const stats = document.getElementById("admin-stats-text");
+    if (!list) return;
+
+    const pendingCount = subs.filter(s => s.status === "pending").length;
+    if (stats) {
+      stats.textContent = `Очікують перевірки: ${pendingCount} | Всього: ${subs.length}`;
+    }
+
+    if (subs.length === 0) {
+      list.innerHTML = `<div style="text-align: center; padding: 30px; color: var(--text-muted);">Поки що жоден учень не надіслав скріншотів завдань. ❄️</div>`;
+      return;
+    }
+
+    list.innerHTML = "";
+    subs.forEach(sub => {
+      const card = document.createElement("div");
+      card.className = `admin-sub-card status-${sub.status}`;
+
+      const dateStr = sub.submittedAt ? new Date(sub.submittedAt).toLocaleTimeString("uk-UA", { hour: "2-digit", minute: "2-digit", day: "numeric", month: "short" }) : "";
+      const dayData = ADVENT_DAYS.find(d => d.day === sub.day) || {};
+
+      let statusBadge = "";
+      if (sub.status === "approved") {
+        statusBadge = `<span style="color: #34d399; font-weight: 700;">✓ Схвалено (+${sub.xp} XP видано)</span>`;
+      } else if (sub.status === "rejected") {
+        statusBadge = `<span style="color: #f87171; font-weight: 700;">✕ Відхилено (${sub.rejectReason || "без причини"})</span>`;
+      } else {
+        statusBadge = `<span style="color: #fbbf24; font-weight: 700;">⏳ Очікує перевірки</span>`;
+      }
+
+      card.innerHTML = `
+        <img src="${sub.imageData || ''}" class="admin-sub-thumb" alt="Скріншот" title="Натисни для збільшення">
+        <div class="admin-sub-info">
+          <div class="admin-sub-title">
+            <span>${sub.avatar || '⭐'} <strong>${sub.studentName}</strong></span>
+            <span style="color: #93c5fd; margin-left: 8px;">День ${sub.day}: "${dayData.title || ''}"</span>
+          </div>
+          <div class="admin-sub-meta">
+            <span>Надіслано: ${dateStr}</span> • <span>Нагорода: +${sub.xp || 50} XP</span>
+          </div>
+          <div style="font-size: 0.84rem; margin-top: 2px;">Статус: ${statusBadge}</div>
+          <div class="admin-sub-actions">
+            ${sub.status !== 'approved' ? `<button class="btn-admin-approve" data-id="${sub.id}">✓ Схвалити та нагородити (+${sub.xp || 50} XP)</button>` : ''}
+            ${sub.status !== 'rejected' ? `<button class="btn-admin-reject" data-id="${sub.id}">✕ Відхилити</button>` : ''}
+          </div>
+        </div>
+      `;
+
+      // Click thumb -> lightbox
+      const thumb = card.querySelector(".admin-sub-thumb");
+      if (thumb) {
+        thumb.addEventListener("click", () => {
+          const lb = document.getElementById("image-lightbox");
+          const lbImg = document.getElementById("lightbox-img");
+          if (lb && lbImg) {
+            lbImg.src = sub.imageData || "";
+            lb.classList.add("active");
+          }
+        });
+      }
+
+      // Approve action
+      const approveBtn = card.querySelector(".btn-admin-approve");
+      if (approveBtn) {
+        approveBtn.addEventListener("click", () => this.reviewSubmission(sub.id, "approve"));
+      }
+
+      // Reject action
+      const rejectBtn = card.querySelector(".btn-admin-reject");
+      if (rejectBtn) {
+        rejectBtn.addEventListener("click", () => {
+          const reason = prompt("Вкажіть причину відхилення для учня (або залиште стандартну):", "Скріншот не відповідає завданню");
+          if (reason !== null) {
+            this.reviewSubmission(sub.id, "reject", reason);
+          }
+        });
+      }
+
+      list.appendChild(card);
+    });
+  }
+
+  reviewSubmission(id, action, reason = "") {
+    if (!this.adminPin) return;
+
+    fetch("/api/admin/review", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        pin: this.adminPin,
+        id,
+        action,
+        reason
+      })
+    })
+      .then(r => r.json())
+      .then(data => {
+        if (data.success) {
+          if (action === "approve") {
+            this.showToast(`🎉 Завдання схвалено! Нагороду видано учню ${data.submission.studentName}!`);
+          } else {
+            this.showToast(`❌ Заявку відхилено.`);
+          }
+          this.loadAdminSubmissions();
+        } else {
+          this.showToast(`Помилка: ${data.error || "Не вдалося виконати дію"}`);
+        }
+      })
+      .catch(() => {
+        this.showToast("Помилка зв'язку з сервером.");
       });
   }
 }

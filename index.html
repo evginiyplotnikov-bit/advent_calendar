@@ -94,6 +94,9 @@
         <button id="btn-achievements" class="btn-icon" title="Твої нагороди">
           <span>🏆 Нагороди</span>
         </button>
+        <button id="btn-admin-modal" class="btn-icon" title="Панель перевірки завдань для вчителя (ПІН: 2026)">
+          <span>🛡️ Вчителю</span>
+        </button>
       </div>
     </header>
 
@@ -277,9 +280,28 @@
             <p class="joke-text" id="modal-joke-text">Жарт...</p>
           </div>
 
+          <!-- Screenshot Proof Upload -->
+          <div id="proof-upload-box" class="proof-box">
+            <div class="proof-header">
+              <span>📸 Підтвердження виконання (скрін / фото):</span>
+            </div>
+            <div id="proof-status-banner" class="proof-status-banner" style="display: none;"></div>
+
+            <div id="proof-picker-area" class="proof-picker-area">
+              <input type="file" id="modal-proof-input" accept="image/*" style="display: none;">
+              <label for="modal-proof-input" class="btn-upload-proof">
+                <span>📎 Прикріпити скріншот або фото</span>
+              </label>
+              <div id="proof-preview-wrap" class="proof-preview-wrap" style="display: none;">
+                <img id="proof-preview-img" alt="Попередній перегляд скріну" />
+                <button type="button" id="proof-clear-btn" class="proof-clear-btn" title="Видалити фото">✕</button>
+              </div>
+            </div>
+          </div>
+
           <div class="modal-actions">
-            <button id="modal-btn-complete" class="btn-complete">
-              <span>🎉 Я виконав(ла) це завдання!</span>
+            <button id="modal-btn-complete" class="btn-complete" disabled>
+              <span>📸 Спочатку прикріпи скріншот!</span>
             </button>
             <button id="modal-btn-share" class="btn-share">
               <span>📤 Скопіювати для класного чату Viber/Telegram</span>
@@ -368,6 +390,47 @@
         </div>
       </div>
     </div>
+  </div>
+
+  <!-- Admin Proof Review Modal -->
+  <div id="admin-modal" class="modal-backdrop">
+    <div class="modal-card" style="max-width: 720px;">
+      <div class="modal-header-banner" style="background: linear-gradient(135deg, #0f766e, #059669);">
+        <button class="modal-close-btn">&times;</button>
+        <div class="banner-meta">
+          <span class="badge-pill badge-category">Адмін-панель вчителя</span>
+        </div>
+        <h2 class="modal-day-title">🛡️ Перевірка скріншотів та видача нагород</h2>
+      </div>
+      <div class="modal-body">
+        <!-- Admin PIN Login -->
+        <div id="admin-login-box" style="display: flex; flex-direction: column; gap: 12px;">
+          <p style="color: var(--text-muted); font-size: 0.9rem;">
+            Введіть ПІН-код вчителя, щоб переглянути надіслані скріншоти учнів та видати нагороди (XP).
+          </p>
+          <div style="display: flex; gap: 10px;">
+            <input type="password" id="admin-pin-input" class="form-input" placeholder="ПІН-код адміна..." autocomplete="off">
+            <button id="admin-pin-submit" class="btn-complete" style="width: auto; padding: 0 24px;">Увійти</button>
+          </div>
+          <div id="admin-pin-error" style="color: #f87171; font-size: 0.85rem; display: none;"></div>
+        </div>
+
+        <!-- Admin Submissions List -->
+        <div id="admin-panel-content" style="display: none; flex-direction: column; gap: 14px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+            <span id="admin-stats-text" style="font-size: 0.88rem; color: #34d399; font-weight: 700;">Очікують: 0</span>
+            <button id="admin-refresh-btn" class="btn-icon" style="padding: 6px 14px;">🔄 Оновити</button>
+          </div>
+          <div id="admin-submissions-list" class="admin-submissions-list"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Full-size Screenshot Lightbox -->
+  <div id="image-lightbox" class="image-lightbox">
+    <button id="lightbox-close" class="lightbox-close" title="Закрити">&times;</button>
+    <img id="lightbox-img" alt="Скріншот учня" />
   </div>
 
   <!-- Toast Notification -->
