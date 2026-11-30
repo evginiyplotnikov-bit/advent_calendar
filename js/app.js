@@ -11,6 +11,8 @@ class AdventApp {
       avatar: "⭐",
       color: "#3b82f6",
       hat: "santa",
+      outfit: "classic",
+      pants: "classic",
       completedDays: [],
       xp: 0
     };
@@ -159,6 +161,8 @@ class AdventApp {
       avatar: "🦊",
       color: "#3b82f6",
       hat: "santa",
+      outfit: "classic",
+      pants: "classic",
       completedDays: [],
       xp: 0
     };
@@ -174,6 +178,8 @@ class AdventApp {
       if (overrides.avatar) profileData.avatar = overrides.avatar;
       if (overrides.color) profileData.color = overrides.color;
       if (overrides.hat) profileData.hat = overrides.hat;
+      if (overrides.outfit) profileData.outfit = overrides.outfit;
+      if (overrides.pants) profileData.pants = overrides.pants;
     }
 
     this.studentProfile = profileData;
@@ -780,21 +786,31 @@ class AdventApp {
       });
     });
 
-    // Avatar, Hat & Color selector chips in Login Modal
+    // Avatar, Hat, Outfit, Pants & Color selector chips in Login Modal
     let selectedAvatar = this.studentProfile.avatar || "🦊";
     let selectedColor = this.studentProfile.color || "#3b82f6";
     let selectedHat = this.studentProfile.hat || "santa";
+    let selectedOutfit = this.studentProfile.outfit || "classic";
+    let selectedPants = this.studentProfile.pants || "classic";
 
     const syncAppearanceModal = () => {
       selectedAvatar = this.studentProfile.avatar || "🦊";
       selectedColor = this.studentProfile.color || "#3b82f6";
       selectedHat = this.studentProfile.hat || "santa";
+      selectedOutfit = this.studentProfile.outfit || "classic";
+      selectedPants = this.studentProfile.pants || "classic";
 
       document.querySelectorAll(".avatar-chip").forEach(c => {
         c.classList.toggle("active", c.getAttribute("data-avatar") === selectedAvatar);
       });
       document.querySelectorAll(".hat-chip").forEach(c => {
         c.classList.toggle("active", c.getAttribute("data-hat") === selectedHat);
+      });
+      document.querySelectorAll(".outfit-chip").forEach(c => {
+        c.classList.toggle("active", c.getAttribute("data-outfit") === selectedOutfit);
+      });
+      document.querySelectorAll(".pants-chip").forEach(c => {
+        c.classList.toggle("active", c.getAttribute("data-pants") === selectedPants);
       });
       document.querySelectorAll(".color-swatch").forEach(c => {
         c.classList.toggle("active", c.getAttribute("data-color") === selectedColor);
@@ -824,6 +840,22 @@ class AdventApp {
         document.querySelectorAll(".hat-chip").forEach(c => c.classList.remove("active"));
         chip.classList.add("active");
         selectedHat = chip.getAttribute("data-hat") || "santa";
+      });
+    });
+
+    document.querySelectorAll(".outfit-chip").forEach(chip => {
+      chip.addEventListener("click", () => {
+        document.querySelectorAll(".outfit-chip").forEach(c => c.classList.remove("active"));
+        chip.classList.add("active");
+        selectedOutfit = chip.getAttribute("data-outfit") || "classic";
+      });
+    });
+
+    document.querySelectorAll(".pants-chip").forEach(chip => {
+      chip.addEventListener("click", () => {
+        document.querySelectorAll(".pants-chip").forEach(c => c.classList.remove("active"));
+        chip.classList.add("active");
+        selectedPants = chip.getAttribute("data-pants") || "classic";
       });
     });
 
@@ -857,7 +889,9 @@ class AdventApp {
       this.loadStudentProfile(name, {
         avatar: selectedAvatar,
         color: selectedColor,
-        hat: selectedHat
+        hat: selectedHat,
+        outfit: selectedOutfit,
+        pants: selectedPants
       });
       if (window.holidayAudio && window.holidayAudio.tryAutoStartMusic()) {
         const musicBtn = document.getElementById("btn-music");

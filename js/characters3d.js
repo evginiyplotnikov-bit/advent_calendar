@@ -6,7 +6,7 @@
  */
 
 class Character3DFactory {
-  static create(avatarKey, customColor, hatKey = 'none') {
+  static create(avatarKey, customColor, hatKey = 'none', outfitKey = 'classic', pantsKey = 'classic') {
     const root = new THREE.Group();
     const animParts = {
       legs: [],
@@ -48,13 +48,16 @@ class Character3DFactory {
       this.buildFox(root, animParts);
     }
 
-    // Add winter mittens/arms if the animal didn't define custom arms/wings
+    // Add arms according to chosen outfit (if character has standard arms)
     if (animParts.arms.length === 0) {
-      this.addWinterArms(root, animParts, customColor);
+      this.addArms(root, animParts, customColor, outfitKey);
     }
 
-    // Add cozy winter boots on legs & festive belt
-    this.addWinterDetails(root, animParts, customColor);
+    // Add chosen outfit (T-shirt, Sweater, Santa suit, Hoodie, Classic)
+    this.addOutfit(root, animParts, outfitKey, customColor);
+
+    // Add chosen pants (Jeans, Sweatpants, Shorts, Santa pants, Classic)
+    this.addPants(root, animParts, pantsKey, customColor);
 
     // Add chosen hat / accessory
     if (hatKey && hatKey !== 'none') {
@@ -121,29 +124,107 @@ class Character3DFactory {
     parent.add(smile);
   }
 
-  // Articulated winter arms with cozy mittens
-  static addWinterArms(root, anim, customColor) {
-    const sleeveMat = new THREE.MeshStandardMaterial({ color: customColor || 0x3b82f6, roughness: 0.65 });
+  // Articulated arms matching the chosen outfit (tshirt, sweater, santa, hoodie, classic)
+  static addArms(root, anim, customColor, outfitKey = 'classic') {
+    const accentColor = customColor || 0x3b82f6;
     const furMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.9 });
+    const skinMat = new THREE.MeshStandardMaterial({ color: 0xfbcfe8, roughness: 0.6 }); // soft cute paw/skin
     const mittenMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.7 });
+    const outfitMat = new THREE.MeshStandardMaterial({ color: accentColor, roughness: 0.65 });
+    const santaMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.7 });
 
     [-0.52, 0.52].forEach((x, idx) => {
       const armGroup = new THREE.Group();
       armGroup.position.set(x, 1.35, 0);
 
-      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.1, 0.52, 12), sleeveMat);
-      arm.position.y = -0.24;
-      arm.castShadow = true;
-      armGroup.add(arm);
+      if (outfitKey === 'tshirt') {
+        // Short T-Shirt Sleeve
+        const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.115, 0.22, 12), outfitMat);
+        sleeve.position.y = -0.11;
+        sleeve.castShadow = true;
+        armGroup.add(sleeve);
 
-      const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.04, 8, 14), furMat);
-      cuff.rotation.x = Math.PI / 2;
-      cuff.position.y = -0.46;
-      armGroup.add(cuff);
+        // Sleeve cuff trim
+        const sleeveCuff = new THREE.Mesh(new THREE.TorusGeometry(0.115, 0.02, 8, 14), furMat);
+        sleeveCuff.rotation.x = Math.PI / 2;
+        sleeveCuff.position.y = -0.22;
+        armGroup.add(sleeveCuff);
 
-      const mitten = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 12), mittenMat);
-      mitten.position.y = -0.55;
-      armGroup.add(mitten);
+        // Bare forearm / paw
+        const forearm = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.08, 0.26, 10), skinMat);
+        forearm.position.y = -0.35;
+        armGroup.add(forearm);
+
+        // Cute hand / paw
+        const hand = new THREE.Mesh(new THREE.SphereGeometry(0.10, 10, 10), skinMat);
+        hand.position.y = -0.49;
+        armGroup.add(hand);
+      } else if (outfitKey === 'sweater') {
+        // Warm knitted sweater sleeve
+        const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.11, 0.52, 12), outfitMat);
+        arm.position.y = -0.24;
+        arm.castShadow = true;
+        armGroup.add(arm);
+
+        // Ribbed patterned wrist cuff
+        const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.035, 8, 14), furMat);
+        cuff.rotation.x = Math.PI / 2;
+        cuff.position.y = -0.47;
+        armGroup.add(cuff);
+
+        // Warm cozy glove
+        const hand = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 10), mittenMat);
+        hand.position.y = -0.54;
+        armGroup.add(hand);
+      } else if (outfitKey === 'santa') {
+        // Red Santa suit sleeve
+        const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.11, 0.52, 12), santaMat);
+        arm.position.y = -0.24;
+        arm.castShadow = true;
+        armGroup.add(arm);
+
+        // Fluffy white fleece cuff
+        const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.045, 8, 14), furMat);
+        cuff.rotation.x = Math.PI / 2;
+        cuff.position.y = -0.46;
+        armGroup.add(cuff);
+
+        // Red Santa mitten
+        const mitten = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 12), santaMat);
+        mitten.position.y = -0.55;
+        armGroup.add(mitten);
+      } else if (outfitKey === 'hoodie') {
+        // Slightly baggy hoodie sleeve
+        const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.115, 0.52, 12), outfitMat);
+        arm.position.y = -0.24;
+        arm.castShadow = true;
+        armGroup.add(arm);
+
+        // Ribbed wrist cuff
+        const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.10, 0.08, 12), outfitMat);
+        cuff.position.y = -0.48;
+        armGroup.add(cuff);
+
+        // Cute hand / paw
+        const hand = new THREE.Mesh(new THREE.SphereGeometry(0.10, 10, 10), skinMat);
+        hand.position.y = -0.54;
+        armGroup.add(hand);
+      } else {
+        // Classic winter coat sleeve with fluffy trim & red mittens
+        const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.1, 0.52, 12), outfitMat);
+        arm.position.y = -0.24;
+        arm.castShadow = true;
+        armGroup.add(arm);
+
+        const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.04, 8, 14), furMat);
+        cuff.rotation.x = Math.PI / 2;
+        cuff.position.y = -0.46;
+        armGroup.add(cuff);
+
+        const mitten = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 12), mittenMat);
+        mitten.position.y = -0.55;
+        armGroup.add(mitten);
+      }
 
       armGroup.rotation.z = idx === 0 ? 0.25 : -0.25;
       root.add(armGroup);
@@ -151,49 +232,318 @@ class Character3DFactory {
     });
   }
 
-  // Winter boots & festive belt
-  static addWinterDetails(root, anim, customColor) {
-    const bootMat = new THREE.MeshStandardMaterial({ color: 0x3b2f2f, roughness: 0.75 });
-    const furMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 });
+  // Backwards compatibility alias for addWinterArms
+  static addWinterArms(root, anim, customColor) {
+    this.addArms(root, anim, customColor, 'classic');
+  }
+
+  // Outfits: T-shirt, Sweater, Santa suit, Hoodie, Classic winter coat
+  static addOutfit(root, anim, outfitKey = 'classic', customColor) {
+    const accentColor = customColor || 0x3b82f6;
+    const whiteFurMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 });
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.8, roughness: 0.2 });
     const beltMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5 });
-    const buckleMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.8, roughness: 0.2 });
+    const outfitMat = new THREE.MeshStandardMaterial({ color: accentColor, roughness: 0.65 });
+    const santaMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.7 });
 
-    // Add winter boots to legs
+    if (outfitKey === 'tshirt') {
+      // 1. Crewneck Collar Ribbing
+      const collar = new THREE.Mesh(new THREE.TorusGeometry(0.38, 0.045, 8, 20), whiteFurMat);
+      collar.rotation.x = Math.PI / 2;
+      collar.position.y = 1.48;
+      root.add(collar);
+
+      // 2. T-shirt Torso Wrap Overlay
+      const shirtBody = new THREE.Mesh(new THREE.CylinderGeometry(0.51, 0.51, 0.62, 16), outfitMat);
+      shirtBody.position.y = 1.1;
+      root.add(shirtBody);
+
+      // 3. Shiny Star Badge / Emblem on Chest
+      const starMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.7, roughness: 0.3 });
+      const badge = new THREE.Mesh(new THREE.OctahedronGeometry(0.12), starMat);
+      badge.position.set(0, 1.18, 0.52);
+      root.add(badge);
+
+      // 4. Clean T-shirt Bottom Hem
+      const shirtHem = new THREE.Mesh(new THREE.TorusGeometry(0.505, 0.03, 8, 20), outfitMat);
+      shirtHem.rotation.x = Math.PI / 2;
+      shirtHem.position.y = 0.79;
+      root.add(shirtHem);
+
+    } else if (outfitKey === 'sweater') {
+      // 1. Knitted Sweater Collar
+      const collar = new THREE.Mesh(new THREE.TorusGeometry(0.40, 0.055, 8, 20), whiteFurMat);
+      collar.rotation.x = Math.PI / 2;
+      collar.position.y = 1.48;
+      root.add(collar);
+
+      // 2. Knitted Sweater Body
+      const sweaterBody = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.51, 0.68, 16), outfitMat);
+      sweaterBody.position.y = 1.12;
+      root.add(sweaterBody);
+
+      // 3. Festive Holiday Chevron / Snowflake Band Across Chest
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.525, 0.525, 0.16, 16), whiteFurMat);
+      band.position.y = 1.2;
+      root.add(band);
+
+      // Small holiday diamonds on the band
+      [-0.22, 0, 0.22].forEach(x => {
+        const dia = new THREE.Mesh(new THREE.OctahedronGeometry(0.06), santaMat);
+        dia.position.set(x, 1.2, 0.53);
+        root.add(dia);
+      });
+
+      // 4. Ribbed Sweater Waistband Hem
+      const hem = new THREE.Mesh(new THREE.TorusGeometry(0.51, 0.045, 8, 20), whiteFurMat);
+      hem.rotation.x = Math.PI / 2;
+      hem.position.y = 0.78;
+      root.add(hem);
+
+    } else if (outfitKey === 'santa') {
+      // 1. Red Santa Jacket Torso Wrap
+      const jacket = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.54, 0.76, 16), santaMat);
+      jacket.position.y = 1.08;
+      root.add(jacket);
+
+      // 2. Fluffy White Fleece Lapel Down Center Front
+      const lapel = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.76, 0.08), whiteFurMat);
+      lapel.position.set(0, 1.08, 0.52);
+      root.add(lapel);
+
+      // 3. Fluffy White Fleece Collar
+      const collar = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.07, 8, 20), whiteFurMat);
+      collar.rotation.x = Math.PI / 2;
+      collar.position.y = 1.48;
+      root.add(collar);
+
+      // 4. Classic Broad Black Belt with Shiny Gold Buckle
+      const belt = new THREE.Mesh(new THREE.TorusGeometry(0.53, 0.065, 8, 20), beltMat);
+      belt.rotation.x = Math.PI / 2;
+      belt.position.y = 0.86;
+      root.add(belt);
+
+      const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.16, 0.09), goldMat);
+      buckle.position.set(0, 0.86, 0.55);
+      root.add(buckle);
+
+      // 5. Fluffy White Fur Bottom Hem
+      const hem = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.075, 8, 20), whiteFurMat);
+      hem.rotation.x = Math.PI / 2;
+      hem.position.y = 0.70;
+      root.add(hem);
+
+    } else if (outfitKey === 'hoodie') {
+      // 1. Cozy Oversized Hoodie Body
+      const hoodieBody = new THREE.Mesh(new THREE.CylinderGeometry(0.53, 0.52, 0.70, 16), outfitMat);
+      hoodieBody.position.y = 1.12;
+      root.add(hoodieBody);
+
+      // 2. Kangaroo Pouch Pocket on Front Tummy
+      const pocket = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.22, 0.12), outfitMat);
+      pocket.position.set(0, 0.95, 0.48);
+      root.add(pocket);
+
+      const pocketEdge = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.02, 6, 12, Math.PI), whiteFurMat);
+      pocketEdge.position.set(0, 1.06, 0.54);
+      root.add(pocketEdge);
+
+      // 3. Draped Hood Resting on the Back / Shoulders
+      const hood = new THREE.Mesh(new THREE.SphereGeometry(0.36, 12, 10, 0, Math.PI * 2, 0, Math.PI / 1.7), outfitMat);
+      hood.rotation.x = Math.PI * 0.7;
+      hood.position.set(0, 1.42, -0.22);
+      root.add(hood);
+
+      // 4. White Drawstrings Hanging Down Chest
+      [-0.09, 0.09].forEach(x => {
+        const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.22, 6), whiteFurMat);
+        cord.position.set(x, 1.34, 0.52);
+        root.add(cord);
+
+        const tip = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 6), goldMat);
+        tip.position.set(x, 1.22, 0.52);
+        root.add(tip);
+      });
+
+      // 5. Elastic Ribbed Waistband Hem
+      const hem = new THREE.Mesh(new THREE.TorusGeometry(0.51, 0.045, 8, 20), outfitMat);
+      hem.rotation.x = Math.PI / 2;
+      hem.position.y = 0.77;
+      root.add(hem);
+
+    } else {
+      // Classic Winter Coat
+      const belt = new THREE.Mesh(new THREE.TorusGeometry(0.49, 0.055, 8, 20), beltMat);
+      belt.rotation.x = Math.PI / 2;
+      belt.position.y = 0.82;
+      root.add(belt);
+
+      const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.14, 0.08), goldMat);
+      buckle.position.set(0, 0.82, 0.51);
+      root.add(buckle);
+
+      // Golden winter coat buttons down chest
+      [1.02, 1.24].forEach(by => {
+        const btn = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 10), goldMat);
+        btn.position.set(0, by, 0.5);
+        root.add(btn);
+      });
+
+      // Fluffy winter hem trim at bottom of coat
+      const hemTrim = new THREE.Mesh(new THREE.TorusGeometry(0.51, 0.065, 8, 20), whiteFurMat);
+      hemTrim.rotation.x = Math.PI / 2;
+      hemTrim.position.y = 0.58;
+      root.add(hemTrim);
+    }
+  }
+
+  // Pants: Jeans, Sweatpants, Shorts, Santa pants, Classic winter boots & paws
+  static addPants(root, anim, pantsKey = 'classic', customColor) {
+    const whiteFurMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 });
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.8, roughness: 0.2 });
+    const bootMat = new THREE.MeshStandardMaterial({ color: 0x3b2f2f, roughness: 0.75 });
+    const darkMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.5 });
+    const denimMat = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.75 });
+    const denimCuffMat = new THREE.MeshStandardMaterial({ color: 0x93c5fd, roughness: 0.85 });
+    const sweatMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.8 });
+    const shortsMat = new THREE.MeshStandardMaterial({ color: customColor || 0x0284c7, roughness: 0.7 });
+    const santaMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.7 });
+    const sneakerWhiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.3 });
+    const sneakerColorMat = new THREE.MeshStandardMaterial({ color: customColor || 0xef4444, roughness: 0.4 });
+
     if (anim.legs && anim.legs.length > 0) {
-      anim.legs.forEach(legGroup => {
-        const boot = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.16, 0.34), bootMat);
-        boot.position.set(0, -0.48, 0.06);
-        boot.castShadow = true;
-        legGroup.add(boot);
+      anim.legs.forEach((legGroup, idx) => {
+        if (pantsKey === 'jeans') {
+          // Denim Pant Leg Covering Upper & Mid Leg
+          const jeanLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.16, 0.44, 10), denimMat);
+          jeanLeg.position.y = -0.20;
+          jeanLeg.castShadow = true;
+          legGroup.add(jeanLeg);
 
-        const furTrim = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.08, 12), furMat);
-        furTrim.position.set(0, -0.38, 0);
-        legGroup.add(furTrim);
+          // Rolled-up Jean Cuff
+          const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.165, 0.03, 8, 12), denimCuffMat);
+          cuff.rotation.x = Math.PI / 2;
+          cuff.position.y = -0.38;
+          legGroup.add(cuff);
+
+          // Stylish Brown Boots
+          const boot = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.16, 0.34), bootMat);
+          boot.position.set(0, -0.48, 0.06);
+          boot.castShadow = true;
+          legGroup.add(boot);
+
+        } else if (pantsKey === 'sweatpants') {
+          // Athletic Jogger Pant Leg
+          const sweatLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.175, 0.15, 0.44, 10), sweatMat);
+          sweatLeg.position.y = -0.20;
+          sweatLeg.castShadow = true;
+          legGroup.add(sweatLeg);
+
+          // White Racing Stripe down the side of leg
+          const sideX = idx === 0 ? -0.17 : 0.17;
+          const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.42, 0.06), sneakerWhiteMat);
+          stripe.position.set(sideX, -0.20, 0);
+          legGroup.add(stripe);
+
+          // Ribbed Ankle Cuff
+          const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.145, 0.06, 10), sweatMat);
+          cuff.position.y = -0.38;
+          legGroup.add(cuff);
+
+          // Sporty Running Sneaker (Sole + Upper)
+          const sole = new THREE.Mesh(new THREE.BoxGeometry(0.23, 0.06, 0.35), sneakerWhiteMat);
+          sole.position.set(0, -0.50, 0.07);
+          legGroup.add(sole);
+
+          const upper = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.11, 0.31), sneakerColorMat);
+          upper.position.set(0, -0.44, 0.05);
+          legGroup.add(upper);
+
+        } else if (pantsKey === 'shorts') {
+          // Short Sporty Shorts Leg (top half only)
+          const shortLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.22, 10), shortsMat);
+          shortLeg.position.y = -0.11;
+          shortLeg.castShadow = true;
+          legGroup.add(shortLeg);
+
+          // White Hem Stripe on Bottom of Shorts
+          const hem = new THREE.Mesh(new THREE.TorusGeometry(0.175, 0.02, 8, 12), sneakerWhiteMat);
+          hem.rotation.x = Math.PI / 2;
+          hem.position.y = -0.21;
+          legGroup.add(hem);
+
+          // White Ankle Sock
+          const sock = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.08, 10), sneakerWhiteMat);
+          sock.position.y = -0.40;
+          legGroup.add(sock);
+
+          // Low-top Casual Sneaker
+          const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.12, 0.32), sneakerColorMat);
+          shoe.position.set(0, -0.48, 0.06);
+          shoe.castShadow = true;
+          legGroup.add(shoe);
+
+        } else if (pantsKey === 'santa_pants') {
+          // Bright Festive Red Santa Pant Leg
+          const redLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.165, 0.42, 10), santaMat);
+          redLeg.position.y = -0.19;
+          redLeg.castShadow = true;
+          legGroup.add(redLeg);
+
+          // Fluffy White Fur Cuff
+          const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.045, 8, 12), whiteFurMat);
+          cuff.rotation.x = Math.PI / 2;
+          cuff.position.y = -0.36;
+          legGroup.add(cuff);
+
+          // Glossy Black Santa Boot
+          const boot = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.16, 0.34), darkMat);
+          boot.position.set(0, -0.48, 0.06);
+          boot.castShadow = true;
+          legGroup.add(boot);
+
+          // Shiny Gold Buckle on Boot
+          const bootBuckle = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.09, 0.05), goldMat);
+          bootBuckle.position.set(0, -0.45, 0.22);
+          legGroup.add(bootBuckle);
+
+        } else {
+          // Classic Winter Boots with Fur Trim
+          const boot = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.16, 0.34), bootMat);
+          boot.position.set(0, -0.48, 0.06);
+          boot.castShadow = true;
+          legGroup.add(boot);
+
+          const furTrim = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.08, 12), whiteFurMat);
+          furTrim.position.set(0, -0.38, 0);
+          legGroup.add(furTrim);
+        }
       });
     }
 
-    // Cozy belt around waist
-    const belt = new THREE.Mesh(new THREE.TorusGeometry(0.49, 0.055, 8, 20), beltMat);
-    belt.rotation.x = Math.PI / 2;
-    belt.position.y = 0.82;
-    root.add(belt);
+    // Waistband / Hip accent for Pants
+    if (pantsKey === 'jeans') {
+      const belt = new THREE.Mesh(new THREE.TorusGeometry(0.50, 0.045, 8, 20), bootMat);
+      belt.rotation.x = Math.PI / 2;
+      belt.position.y = 0.68;
+      root.add(belt);
+    } else if (pantsKey === 'sweatpants') {
+      const band = new THREE.Mesh(new THREE.TorusGeometry(0.50, 0.045, 8, 20), sweatMat);
+      band.rotation.x = Math.PI / 2;
+      band.position.y = 0.68;
+      root.add(band);
+    } else if (pantsKey === 'shorts') {
+      const band = new THREE.Mesh(new THREE.TorusGeometry(0.50, 0.04, 8, 20), shortsMat);
+      band.rotation.x = Math.PI / 2;
+      band.position.y = 0.68;
+      root.add(band);
+    }
+  }
 
-    const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.14, 0.08), buckleMat);
-    buckle.position.set(0, 0.82, 0.51);
-    root.add(buckle);
-
-    // Golden winter coat buttons down the chest
-    [1.02, 1.24].forEach(by => {
-      const btn = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 10), buckleMat);
-      btn.position.set(0, by, 0.5);
-      root.add(btn);
-    });
-
-    // Fluffy winter hem trim at bottom of coat
-    const hemTrim = new THREE.Mesh(new THREE.TorusGeometry(0.51, 0.065, 8, 20), furMat);
-    hemTrim.rotation.x = Math.PI / 2;
-    hemTrim.position.y = 0.58;
-    root.add(hemTrim);
+  // Backwards compatibility alias for addWinterDetails
+  static addWinterDetails(root, anim, customColor) {
+    this.addOutfit(root, anim, 'classic', customColor);
+    this.addPants(root, anim, 'classic', customColor);
   }
 
   // Customizable Hats & Accessories

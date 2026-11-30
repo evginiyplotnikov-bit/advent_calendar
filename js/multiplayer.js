@@ -29,7 +29,7 @@ class ClassMultiplayer {
   updateProfile(profile) {
     this.profile = { ...profile };
 
-    // Always rebuild local 3D avatar so avatar, hat, or color changes take effect immediately
+    // Always rebuild local 3D avatar so avatar, hat, outfit, pants or color changes take effect immediately
     if (this.localPlayerMesh) {
       const curX = this.localPlayerMesh.position.x;
       const curZ = this.localPlayerMesh.position.z;
@@ -43,6 +43,8 @@ class ClassMultiplayer {
         avatar: this.profile.avatar,
         color: this.profile.color,
         hat: this.profile.hat || 'santa',
+        outfit: this.profile.outfit || 'classic',
+        pants: this.profile.pants || 'classic',
         completedCount: this.profile.completedDays.length
       });
     }
@@ -222,12 +224,12 @@ class ClassMultiplayer {
 
   // Create 3D Avatar with floating billboard Name Badge
   // Uses Character3DFactory to build the REAL chosen animal character
-  createPlayer3DMesh(name, avatar, colorHex, initialX, initialZ, hat = 'santa') {
+  createPlayer3DMesh(name, avatar, colorHex, initialX, initialZ, hat = 'santa', outfit = 'classic', pants = 'classic') {
     const group = new THREE.Group();
 
-    // 1. Build the actual character model (fox, cat, bear, etc.) with chosen hat & color
+    // 1. Build the actual character model (fox, cat, bear, etc.) with chosen hat, outfit, pants & color
     const charRoot = window.Character3DFactory
-      ? window.Character3DFactory.create(avatar, colorHex, hat)
+      ? window.Character3DFactory.create(avatar, colorHex, hat, outfit, pants)
       : this._buildFallbackChar(colorHex);
 
     group.add(charRoot);
@@ -327,8 +329,43 @@ class ClassMultiplayer {
   }
 
   addOrUpdateRemotePlayer(p) {
+    // Parse color string to hex number
+    let colorHex = 0x3b82f6;
+    if (p.color && p.color.startsWith('#')) {
+      colorHex = parseInt(p.color.replace('#', ''), 16);
+    }
+
     if (this.remotePlayers.has(p.id)) {
       const existing = this.remotePlayers.get(p.id);
+
+      // Check if avatar, color, hat, outfit, or pants changed and rebuild mesh if needed
+      if (
+        existing.avatar !== p.avatar ||
+        existing.color !== p.color ||
+        existing.hat !== p.hat ||
+        existing.outfit !== p.outfit ||
+        existing.pants !== p.pants
+      ) {
+        if (existing.mesh) this.scene3D.scene.remove(existing.mesh);
+        const newMesh = this.createPlayer3DMesh(
+          p.name,
+          p.avatar,
+          colorHex,
+          existing.targetX,
+          existing.targetZ,
+          p.hat || 'santa',
+          p.outfit || 'classic',
+          p.pants || 'classic'
+        );
+        this.scene3D.scene.add(newMesh);
+        existing.mesh = newMesh;
+        existing.avatar = p.avatar;
+        existing.color = p.color;
+        existing.hat = p.hat;
+        existing.outfit = p.outfit;
+        existing.pants = p.pants;
+      }
+
       existing.targetX = p.x != null ? p.x : existing.targetX;
       existing.targetZ = p.z != null ? p.z : existing.targetZ;
       existing.completedCount = p.completedCount;
@@ -338,13 +375,16 @@ class ClassMultiplayer {
       return;
     }
 
-    // Parse color string to hex number
-    let colorHex = 0x3b82f6;
-    if (p.color && p.color.startsWith('#')) {
-      colorHex = parseInt(p.color.replace('#', ''), 16);
-    }
-
-    const mesh = this.createPlayer3DMesh(p.name, p.avatar, colorHex, p.x || 0, p.z || 12, p.hat || 'santa');
+    const mesh = this.createPlayer3DMesh(
+      p.name,
+      p.avatar,
+      colorHex,
+      p.x || 0,
+      p.z || 12,
+      p.hat || 'santa',
+      p.outfit || 'classic',
+      p.pants || 'classic'
+    );
     this.scene3D.scene.add(mesh);
 
     this.remotePlayers.set(p.id, {
@@ -494,7 +534,9 @@ class ClassMultiplayer {
       colorHex,
       initialX,
       initialZ,
-      this.profile.hat || 'santa'
+      this.profile.hat || 'santa',
+      this.profile.outfit || 'classic',
+      this.profile.pants || 'classic'
     );
     this.scene3D.scene.add(this.localPlayerMesh);
 
@@ -517,14 +559,14 @@ class ClassMultiplayer {
     this.simulationActive = true;
     console.log('Activating 6-Л Classmates Winter Simulation...');
 
-    // 6-Л Classmates Roster
+    // 6-Л Classmates Roster with various hats, outfits, and pants
     const classmates = [
-      { id: 'sim_1', name: 'Софійка', avatar: '🐱', color: '#ec4899', x: -8, z: 12, completedCount: 5 },
-      { id: 'sim_2', name: 'Максим', avatar: '🦊', color: '#f97316', x: 7, z: 10, completedCount: 4 },
-      { id: 'sim_3', name: 'Данило', avatar: '🐻', color: '#10b981', x: -14, z: 6, completedCount: 6 },
-      { id: 'sim_4', name: 'Оленка', avatar: '🦄', color: '#a855f7', x: 12, z: 18, completedCount: 3 },
-      { id: 'sim_5', name: 'Артем', avatar: '🐧', color: '#06b6d4', x: 2, z: 6, completedCount: 7 },
-      { id: 'sim_6', name: 'Богдан', avatar: '🚀', color: '#eab308', x: -6, z: 22, completedCount: 4 }
+      { id: 'sim_1', name: 'Софійка', avatar: '🐱', color: '#ec4899', hat: 'earmuffs', outfit: 'sweater', pants: 'jeans', x: -8, z: 12, completedCount: 5 },
+      { id: 'sim_2', name: 'Максим', avatar: '🦊', color: '#f97316', hat: 'beanie', outfit: 'hoodie', pants: 'sweatpants', x: 7, z: 10, completedCount: 4 },
+      { id: 'sim_3', name: 'Данило', avatar: '🐻', color: '#10b981', hat: 'santa', outfit: 'santa', pants: 'santa_pants', x: -14, z: 6, completedCount: 6 },
+      { id: 'sim_4', name: 'Оленка', avatar: '🦄', color: '#a855f7', hat: 'crown', outfit: 'tshirt', pants: 'shorts', x: 12, z: 18, completedCount: 3 },
+      { id: 'sim_5', name: 'Артем', avatar: '🐧', color: '#06b6d4', hat: 'antlers', outfit: 'sweater', pants: 'jeans', x: 2, z: 6, completedCount: 7 },
+      { id: 'sim_6', name: 'Богдан', avatar: '🚀', color: '#eab308', hat: 'none', outfit: 'tshirt', pants: 'sweatpants', x: -6, z: 22, completedCount: 4 }
     ];
 
     classmates.forEach(c => this.addOrUpdateRemotePlayer(c));
