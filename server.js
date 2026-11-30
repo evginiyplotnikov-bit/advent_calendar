@@ -12,9 +12,10 @@ const PORT = process.env.PORT || 8080;
 const PUBLIC_DIR = __dirname;
 const DATA_FILE = path.join(__dirname, 'data', 'profiles.json');
 const SUBMISSIONS_FILE = path.join(__dirname, 'data', 'submissions.json');
-const ADMIN_PIN = process.env.ADMIN_PIN || '2026';
+const TASKS_FILE = path.join(__dirname, 'data', 'tasks.json');
+const ADMIN_PIN = process.env.ADMIN_PIN || 'Za12031940eb251995';
 
-// Ensure profiles.json & submissions.json exist
+// Ensure data folder & files exist
 if (!fs.existsSync(path.dirname(DATA_FILE))) {
   fs.mkdirSync(path.dirname(DATA_FILE), { recursive: true });
 }
@@ -23,6 +24,79 @@ if (!fs.existsSync(DATA_FILE)) {
 }
 if (!fs.existsSync(SUBMISSIONS_FILE)) {
   fs.writeFileSync(SUBMISSIONS_FILE, JSON.stringify([], null, 2), 'utf-8');
+}
+
+// Kyiv Real-Time authoritative calendar date (immune to client clock changes)
+function getKyivRealTime() {
+  const now = new Date();
+  const formatter = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Europe/Kyiv',
+    year: 'numeric',
+    month: 'numeric',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: 'numeric',
+    second: 'numeric',
+    hour12: false
+  });
+  const parts = formatter.formatToParts(now);
+  const p = {};
+  parts.forEach(({ type, value }) => { p[type] = parseInt(value, 10); });
+
+  // Calculate active day in December advent calendar
+  let activeAdventDay = 0;
+  if (p.year > 2026 || (p.year === 2026 && p.month === 12)) {
+    activeAdventDay = Math.min(31, Math.max(1, p.day));
+  } else if (p.year === 2026 && p.month < 12) {
+    // Before December 1, 2026 -> 0 days unlocked in real time
+    activeAdventDay = 0;
+  } else if (p.month === 12) {
+    activeAdventDay = Math.min(31, Math.max(1, p.day));
+  } else {
+    activeAdventDay = 0;
+  }
+
+  return {
+    year: p.year,
+    month: p.month,
+    day: p.day,
+    hour: p.hour,
+    minute: p.minute,
+    second: p.second,
+    activeAdventDay,
+    timestamp: now.getTime(),
+    iso: now.toISOString()
+  };
+}
+
+function loadTasks() {
+  if (fs.existsSync(TASKS_FILE)) {
+    try {
+      const arr = JSON.parse(fs.readFileSync(TASKS_FILE, 'utf-8'));
+      if (Array.isArray(arr) && arr.length > 0) return arr;
+    } catch (e) {}
+  }
+  // Initialize from js/days-data.js if not yet saved
+  try {
+    const code = fs.readFileSync(path.join(__dirname, 'js', 'days-data.js'), 'utf-8');
+    const match = code.match(/const\s+ADVENT_DAYS\s*=\s*(\[\s*[\s\S]*?\]);\s*\/\//);
+    if (match) {
+      const days = eval(match[1]);
+      fs.writeFileSync(TASKS_FILE, JSON.stringify(days, null, 2), 'utf-8');
+      return days;
+    }
+  } catch (e) {
+    console.error('Error loading default tasks:', e);
+  }
+  return [];
+}
+
+function saveTasks(tasks) {
+  try {
+    fs.writeFileSync(TASKS_FILE, JSON.stringify(tasks, null, 2), 'utf-8');
+  } catch (e) {
+    console.error('Error saving tasks:', e);
+  }
 }
 
 function loadProfiles() {
@@ -289,6 +363,7 @@ function handleClientMessage(client, msg) {
       sendWS(client, {
         type: 'welcome',
         yourId: client.id,
+        serverKyivTime: getKyivRealTime(),
         players: Array.from(clients.values())
           .filter(c => c.id !== client.id)
           .map(c => ({
@@ -442,6 +517,17 @@ const server = http.createServer((req, res) => {
           return;
         }
 
+        // Anti-cheat real-time verification (Kyiv time zone)
+        const kyiv = getKyivRealTime();
+        if (kyiv.activeAdventDay < day) {
+          res.writeHead(403, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({
+            success: false,
+            error: `День ${day} ще закритий! За реальним київським часом зараз ${kyiv.day}.${kyiv.month}. Переведення годинника на пристрої не розблокує завдання 😉`
+          }));
+          return;
+        }
+
         const subs = loadSubmissions();
         const existingIdx = subs.findIndex(
           s => s.studentName.toLowerCase() === studentName.toLowerCase() && s.day === day
@@ -569,6 +655,10 @@ const server = http.createServer((req, res) => {
         sub.status = action === 'approve' ? 'approved' : 'rejected';
         sub.reviewedAt = new Date().toISOString();
         sub.rejectReason = action === 'reject' ? (reason || 'Скрін не підійшов, спробуй ще раз') : '';
+        if (action === 'approve') {
+          // DELETE SCREENSHOT TO SAVE DISK & MEMORY AFTER APPROVAL
+          sub.imageData = null;
+        }
         saveSubmissions(subs);
 
         let updatedProfile = null;
@@ -631,6 +721,65 @@ const server = http.createServer((req, res) => {
       }
     });
     return;
+  }
+
+  // REST API: Authoritative Server Time in Kyiv timezone
+  if (pathname === '/api/time') {
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ success: true, kyiv: getKyivRealTime() }));
+    return;
+  }
+
+  // REST API: Get or Edit Advent Calendar Tasks
+  if (pathname === '/api/tasks') {
+    if (req.method === 'GET') {
+      const tasks = loadTasks();
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ success: true, tasks }));
+      return;
+    }
+
+    if (req.method === 'POST') {
+      let body = '';
+      req.on('data', chunk => (body += chunk));
+      req.on('end', () => {
+        try {
+          const data = JSON.parse(body);
+          const pin = req.headers['x-admin-pin'] || data.pin || '';
+          if (pin !== ADMIN_PIN) {
+            res.writeHead(401, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ success: false, error: 'Невірний пароль адміна' }));
+            return;
+          }
+
+          const tasks = loadTasks();
+          if (data.day && data.task) {
+            const dayNum = parseInt(data.day, 10);
+            const idx = tasks.findIndex(t => t.day === dayNum);
+            if (idx !== -1) {
+              tasks[idx] = { ...tasks[idx], ...data.task, day: dayNum };
+            } else {
+              tasks.push({ ...data.task, day: dayNum });
+            }
+          } else if (Array.isArray(data.tasks)) {
+            tasks.splice(0, tasks.length, ...data.tasks);
+          }
+
+          tasks.sort((a, b) => a.day - b.day);
+          saveTasks(tasks);
+
+          // Broadcast updated tasks to all connected clients
+          broadcast({ type: 'tasks_updated', tasks });
+
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ success: true, tasks }));
+        } catch (err) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ success: false, error: 'Invalid JSON' }));
+        }
+      });
+      return;
+    }
   }
 
   // Static File Serving

@@ -145,6 +145,9 @@ class ClassMultiplayer {
     switch (msg.type) {
       case 'welcome':
         this.myId = msg.yourId;
+        if (msg.serverKyivTime && this.onServerTime) {
+          this.onServerTime(msg.serverKyivTime);
+        }
         // Load initial players
         if (msg.players) {
           msg.players.forEach(p => {
@@ -206,6 +209,12 @@ class ClassMultiplayer {
       case 'new_submission':
         if (this.onNewSubmission) {
           this.onNewSubmission(msg);
+        }
+        break;
+
+      case 'tasks_updated':
+        if (this.onTasksUpdated) {
+          this.onTasksUpdated(msg.tasks);
         }
         break;
     }

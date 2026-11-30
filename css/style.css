@@ -1338,3 +1338,11 @@ input:checked + .slider:before {
   font-size: 1.8rem;
   cursor: pointer;
 }
+
+.active-tab {
+  background: rgba(16, 185, 129, 0.28) !important;
+  border-color: #34d399 !important;
+  color: #fff !important;
+  font-weight: 700;
+  box-shadow: 0 0 12px rgba(16, 185, 129, 0.35);
+}

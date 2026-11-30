@@ -392,36 +392,100 @@
     </div>
   </div>
 
-  <!-- Admin Proof Review Modal -->
+  <!-- Admin Proof Review & Tasks Editor Modal -->
   <div id="admin-modal" class="modal-backdrop">
-    <div class="modal-card" style="max-width: 720px;">
+    <div class="modal-card" style="max-width: 760px;">
       <div class="modal-header-banner" style="background: linear-gradient(135deg, #0f766e, #059669);">
         <button class="modal-close-btn">&times;</button>
         <div class="banner-meta">
           <span class="badge-pill badge-category">Адмін-панель вчителя</span>
         </div>
-        <h2 class="modal-day-title">🛡️ Перевірка скріншотів та видача нагород</h2>
+        <h2 class="modal-day-title">🛡️ Керування календарем та перевірка завдань</h2>
       </div>
       <div class="modal-body">
-        <!-- Admin PIN Login -->
+        <!-- Admin Password Login -->
         <div id="admin-login-box" style="display: flex; flex-direction: column; gap: 12px;">
           <p style="color: var(--text-muted); font-size: 0.9rem;">
-            Введіть ПІН-код вчителя, щоб переглянути надіслані скріншоти учнів та видати нагороди (XP).
+            Введіть пароль вчителя, щоб переглянути скріншоти учнів, видати нагороди (XP) або редагувати завдання днів.
           </p>
           <div style="display: flex; gap: 10px;">
-            <input type="password" id="admin-pin-input" class="form-input" placeholder="ПІН-код адміна..." autocomplete="off">
+            <input type="password" id="admin-pin-input" class="form-input" placeholder="Пароль адміна..." autocomplete="off">
             <button id="admin-pin-submit" class="btn-complete" style="width: auto; padding: 0 24px;">Увійти</button>
           </div>
           <div id="admin-pin-error" style="color: #f87171; font-size: 0.85rem; display: none;"></div>
         </div>
 
-        <!-- Admin Submissions List -->
+        <!-- Admin Main Content (Tabs) -->
         <div id="admin-panel-content" style="display: none; flex-direction: column; gap: 14px;">
-          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
-            <span id="admin-stats-text" style="font-size: 0.88rem; color: #34d399; font-weight: 700;">Очікують: 0</span>
-            <button id="admin-refresh-btn" class="btn-icon" style="padding: 6px 14px;">🔄 Оновити</button>
+          <!-- Admin Tabs Header -->
+          <div style="display: flex; gap: 8px; border-bottom: 1px solid rgba(255,255,255,0.12); padding-bottom: 8px;">
+            <button id="admin-tab-subs" class="btn-icon active-tab" style="padding: 8px 16px; border-radius: 10px;">
+              📸 Скріншоти та нагороди
+            </button>
+            <button id="admin-tab-tasks" class="btn-icon" style="padding: 8px 16px; border-radius: 10px;">
+              ✏️ Редагувати завдання (31 день)
+            </button>
           </div>
-          <div id="admin-submissions-list" class="admin-submissions-list"></div>
+
+          <!-- Tab 1: Submissions Review -->
+          <div id="admin-view-subs" style="display: flex; flex-direction: column; gap: 12px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+              <span id="admin-stats-text" style="font-size: 0.88rem; color: #34d399; font-weight: 700;">Очікують: 0</span>
+              <button id="admin-refresh-btn" class="btn-icon" style="padding: 6px 14px;">🔄 Оновити</button>
+            </div>
+            <div id="admin-submissions-list" class="admin-submissions-list"></div>
+          </div>
+
+          <!-- Tab 2: Edit Tasks -->
+          <div id="admin-view-tasks" style="display: none; flex-direction: column; gap: 12px;">
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;">
+              <label style="font-weight: 700; color: #93c5fd; font-size: 0.9rem;">
+                Оберіть день для редагування:
+                <select id="admin-task-day-select" class="form-input" style="width: auto; display: inline-block; margin-left: 8px; padding: 6px 12px;"></select>
+              </label>
+              <span id="admin-task-save-status" style="font-size: 0.85rem; color: #34d399; display: none;">✓ Збережено!</span>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 10px;">
+              <div>
+                <label style="font-size: 0.8rem; color: var(--text-muted);">Назва завдання:</label>
+                <input type="text" id="admin-task-title" class="form-input" style="padding: 8px 12px;">
+              </div>
+              <div>
+                <label style="font-size: 0.8rem; color: var(--text-muted);">Категорія:</label>
+                <input type="text" id="admin-task-category" class="form-input" style="padding: 8px 12px;">
+              </div>
+              <div>
+                <label style="font-size: 0.8rem; color: var(--text-muted);">Емодзі & XP:</label>
+                <div style="display: flex; gap: 6px;">
+                  <input type="text" id="admin-task-emoji" class="form-input" style="width: 50px; padding: 8px; text-align: center;">
+                  <input type="number" id="admin-task-xp" class="form-input" style="padding: 8px;" min="10" max="500" step="5">
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <label style="font-size: 0.8rem; color: var(--text-muted);">Текст місії / завдання для учня:</label>
+              <textarea id="admin-task-desc" class="form-input" rows="3" style="resize: vertical; padding: 10px;"></textarea>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+              <div>
+                <label style="font-size: 0.8rem; color: var(--text-muted);">Порада Ельфа:</label>
+                <textarea id="admin-task-elftip" class="form-input" rows="2" style="resize: vertical; padding: 8px;"></textarea>
+              </div>
+              <div>
+                <label style="font-size: 0.8rem; color: var(--text-muted);">Жарт / Мем:</label>
+                <textarea id="admin-task-joke" class="form-input" rows="2" style="resize: vertical; padding: 8px;"></textarea>
+              </div>
+            </div>
+
+            <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 6px;">
+              <button id="admin-task-save-btn" class="btn-complete" style="width: auto; padding: 10px 28px;">
+                💾 Зберегти зміни завдання
+              </button>
+            </div>
+          </div>
         </div>
       </div>
     </div>

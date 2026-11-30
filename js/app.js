@@ -24,6 +24,9 @@ class AdventApp {
     this.pendingProofDataUrl = null;
     this.mySubmissions = {};
     this.adminPin = sessionStorage.getItem("advent_admin_pin") || "";
+    this.serverTimeBase = null;
+    this.clientPerfBase = null;
+    this.realKyivAdventDay = 0;
 
     // Date in December
     const now = new Date();
@@ -34,6 +37,10 @@ class AdventApp {
   }
 
   init() {
+    // 0. Fetch real-time server Kyiv date & dynamic tasks
+    this.fetchServerTime();
+    this.fetchTasks();
+
     // 1. Initialize 3D Scene
     this.scene3D = new window.AdventScene3D("scene3d-container", (day) => {
       this.openDayModal(day);
@@ -69,6 +76,63 @@ class AdventApp {
 
     // 7. Update days
     this.updateAllDaysStatus();
+  }
+
+  fetchServerTime() {
+    fetch('/api/time')
+      .then(r => r.json())
+      .then(data => {
+        if (data.success && data.kyiv) {
+          this.applyServerKyivTime(data.kyiv);
+        }
+      })
+      .catch(() => {});
+  }
+
+  applyServerKyivTime(kyiv) {
+    this.serverTimeBase = kyiv.timestamp;
+    this.clientPerfBase = performance.now();
+    this.realKyivAdventDay = kyiv.activeAdventDay || 0;
+    this.simulatedDay = this.realKyivAdventDay;
+    this.updateAllDaysStatus();
+  }
+
+  getRealKyivActiveDay() {
+    if (this.serverTimeBase && this.clientPerfBase) {
+      const elapsed = performance.now() - this.clientPerfBase;
+      const currentRealTime = new Date(this.serverTimeBase + elapsed);
+      const formatter = new Intl.DateTimeFormat('en-US', {
+        timeZone: 'Europe/Kyiv',
+        year: 'numeric',
+        month: 'numeric',
+        day: 'numeric'
+      });
+      const parts = formatter.formatToParts(currentRealTime);
+      const p = {};
+      parts.forEach(({ type, value }) => { p[type] = parseInt(value, 10); });
+
+      if (p.year > 2026 || (p.year === 2026 && p.month === 12)) {
+        return Math.min(31, Math.max(1, p.day));
+      } else if (p.month === 12) {
+        return Math.min(31, Math.max(1, p.day));
+      }
+      return 0; // Not December yet!
+    }
+    return this.realKyivAdventDay || 0;
+  }
+
+  fetchTasks() {
+    fetch('/api/tasks')
+      .then(r => r.json())
+      .then(data => {
+        if (data.success && Array.isArray(data.tasks) && data.tasks.length > 0) {
+          window.ADVENT_DAYS = data.tasks;
+          this.build2DGrid();
+          this.updateAllDaysStatus();
+          this.initTaskEditor();
+        }
+      })
+      .catch(() => {});
   }
 
   checkStudentProfile() {
@@ -171,6 +235,20 @@ class AdventApp {
 
       this.multiplayer.onToast = (text) => {
         this.showToast(text);
+      };
+
+      this.multiplayer.onServerTime = (kyiv) => {
+        this.applyServerKyivTime(kyiv);
+      };
+
+      this.multiplayer.onTasksUpdated = (tasks) => {
+        if (Array.isArray(tasks) && tasks.length > 0) {
+          window.ADVENT_DAYS = tasks;
+          this.build2DGrid();
+          this.updateAllDaysStatus();
+          this.initTaskEditor();
+          this.showToast("✨ Завдання оновлено вчителем!");
+        }
       };
 
       this.multiplayer.onSubmissionReviewed = (msg) => {
@@ -329,7 +407,7 @@ class AdventApp {
 
   isDayUnlocked(day) {
     if (this.teacherMode) return true;
-    return day <= this.simulatedDay;
+    return day <= this.getRealKyivActiveDay();
   }
 
   updateAllDaysStatus() {
@@ -537,8 +615,14 @@ class AdventApp {
     } else {
       unlockedContent.style.display = "none";
       lockedContent.style.display = "block";
-      document.getElementById("locked-day-text").textContent =
-        `Цей день ще не настав! Зачекай до ${day} грудня. А поки що виконуй попередні завдання разом із 6-Л!`;
+      const activeReal = this.getRealKyivActiveDay();
+      if (activeReal === 0) {
+        document.getElementById("locked-day-text").textContent =
+          `Цей день ще не настав! Адвент-календар стартує 1 грудня. Завдання розблокується рівно ${day} грудня за київським часом (захищено від зміни годинника на ноутбуці)!`;
+      } else {
+        document.getElementById("locked-day-text").textContent =
+          `Цей день ще не настав! Зачекай до ${day} грудня. Час календаря синхронізовано з київським сервером — переведення годинника на ноутбуці не розблокує завдання 😉`;
+      }
     }
 
     modal.classList.add("active");
@@ -1105,6 +1189,35 @@ class AdventApp {
       refreshBtn.addEventListener("click", () => this.loadAdminSubmissions());
     }
 
+    // Admin Tabs Switching
+    const tabSubs = document.getElementById("admin-tab-subs");
+    const tabTasks = document.getElementById("admin-tab-tasks");
+    const viewSubs = document.getElementById("admin-view-subs");
+    const viewTasks = document.getElementById("admin-view-tasks");
+
+    if (tabSubs && tabTasks) {
+      tabSubs.addEventListener("click", () => {
+        tabSubs.classList.add("active-tab");
+        tabTasks.classList.remove("active-tab");
+        if (viewSubs) viewSubs.style.display = "flex";
+        if (viewTasks) viewTasks.style.display = "none";
+        this.loadAdminSubmissions();
+      });
+
+      tabTasks.addEventListener("click", () => {
+        tabTasks.classList.add("active-tab");
+        tabSubs.classList.remove("active-tab");
+        if (viewSubs) viewSubs.style.display = "none";
+        if (viewTasks) viewTasks.style.display = "flex";
+        this.initTaskEditor();
+      });
+    }
+
+    const saveTaskBtn = document.getElementById("admin-task-save-btn");
+    if (saveTaskBtn) {
+      saveTaskBtn.addEventListener("click", () => this.saveEditedTask());
+    }
+
     // Lightbox close
     const lightbox = document.getElementById("image-lightbox");
     const lightboxClose = document.getElementById("lightbox-close");
@@ -1132,6 +1245,7 @@ class AdventApp {
       if (loginBox) loginBox.style.display = "none";
       if (content) content.style.display = "flex";
       this.loadAdminSubmissions();
+      this.initTaskEditor();
     } else {
       if (loginBox) loginBox.style.display = "flex";
       if (content) content.style.display = "none";
@@ -1159,6 +1273,7 @@ class AdventApp {
           if (loginBox) loginBox.style.display = "none";
           if (content) content.style.display = "flex";
           this.renderAdminSubmissions(data.submissions || []);
+          this.initTaskEditor();
           this.showToast("🛡️ Вхід в панель вчителя успішний!");
         } else {
           if (pinErr) {
@@ -1310,6 +1425,115 @@ class AdventApp {
       })
       .catch(() => {
         this.showToast("Помилка зв'язку з сервером.");
+      });
+  }
+
+  // Task Editor for Admin
+  initTaskEditor() {
+    const select = document.getElementById("admin-task-day-select");
+    if (!select) return;
+
+    if (select.options.length === 0) {
+      for (let i = 1; i <= 31; i++) {
+        const opt = document.createElement("option");
+        opt.value = i;
+        const d = (window.ADVENT_DAYS || []).find(item => item.day === i);
+        opt.textContent = `День ${i}: ${d ? d.title : ""}`;
+        select.appendChild(opt);
+      }
+      select.addEventListener("change", (e) => {
+        this.populateTaskEditor(parseInt(e.target.value, 10));
+      });
+    }
+
+    const curDay = parseInt(select.value, 10) || 1;
+    this.populateTaskEditor(curDay);
+  }
+
+  populateTaskEditor(day) {
+    const d = (window.ADVENT_DAYS || []).find(item => item.day === day);
+    if (!d) return;
+
+    const titleInp = document.getElementById("admin-task-title");
+    const catInp = document.getElementById("admin-task-category");
+    const emojiInp = document.getElementById("admin-task-emoji");
+    const xpInp = document.getElementById("admin-task-xp");
+    const descInp = document.getElementById("admin-task-desc");
+    const elfInp = document.getElementById("admin-task-elftip");
+    const jokeInp = document.getElementById("admin-task-joke");
+
+    if (titleInp) titleInp.value = d.title || "";
+    if (catInp) catInp.value = d.category || "";
+    if (emojiInp) emojiInp.value = d.emoji || "⭐";
+    if (xpInp) xpInp.value = d.xp || 50;
+    if (descInp) descInp.value = d.task || "";
+    if (elfInp) elfInp.value = d.elfTip || "";
+    if (jokeInp) jokeInp.value = d.joke || "";
+  }
+
+  saveEditedTask() {
+    if (!this.adminPin) {
+      this.showToast("Спочатку введіть пароль адміна!");
+      return;
+    }
+
+    const select = document.getElementById("admin-task-day-select");
+    const day = parseInt(select ? select.value : "1", 10);
+    const saveBtn = document.getElementById("admin-task-save-btn");
+
+    const task = {
+      title: document.getElementById("admin-task-title").value.trim(),
+      category: document.getElementById("admin-task-category").value.trim(),
+      emoji: document.getElementById("admin-task-emoji").value.trim(),
+      xp: parseInt(document.getElementById("admin-task-xp").value, 10) || 50,
+      task: document.getElementById("admin-task-desc").value.trim(),
+      elfTip: document.getElementById("admin-task-elftip").value.trim(),
+      joke: document.getElementById("admin-task-joke").value.trim()
+    };
+
+    if (saveBtn) {
+      saveBtn.disabled = true;
+      saveBtn.innerHTML = `<span>⏳ Збереження...</span>`;
+    }
+
+    fetch("/api/tasks", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        pin: this.adminPin,
+        day,
+        task
+      })
+    })
+      .then(r => r.json())
+      .then(data => {
+        if (saveBtn) {
+          saveBtn.disabled = false;
+          saveBtn.innerHTML = `<span>💾 Зберегти зміни завдання</span>`;
+        }
+        if (data.success) {
+          window.ADVENT_DAYS = data.tasks;
+          this.build2DGrid();
+          this.updateAllDaysStatus();
+          if (select && select.selectedOptions && select.selectedOptions[0]) {
+            select.selectedOptions[0].textContent = `День ${day}: ${task.title}`;
+          }
+          const statusSpan = document.getElementById("admin-task-save-status");
+          if (statusSpan) {
+            statusSpan.style.display = "inline";
+            setTimeout(() => { statusSpan.style.display = "none"; }, 3000);
+          }
+          this.showToast(`💾 Завдання Дня ${day} успішно збережено!`);
+        } else {
+          this.showToast(`Помилка: ${data.error || "Не вдалося зберегти"}`);
+        }
+      })
+      .catch(() => {
+        if (saveBtn) {
+          saveBtn.disabled = false;
+          saveBtn.innerHTML = `<span>💾 Зберегти зміни завдання</span>`;
+        }
+        this.showToast("Помилка зв'язку з сервером");
       });
   }
 }
