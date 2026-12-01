@@ -363,11 +363,12 @@ function handleClientMessage(client, msg) {
       client.z = typeof msg.z === 'number' ? msg.z : 12 + (Math.random() - 0.5) * 8;
       client.completedCount = msg.completedCount || 0;
 
-      // Welcome player with current list (exclude self)
+      // Welcome player with current list (exclude self) and latest tasks
       sendWS(client, {
         type: 'welcome',
         yourId: client.id,
         serverKyivTime: getKyivRealTime(),
+        tasks: loadTasks(),
         players: Array.from(clients.values())
           .filter(c => c.id !== client.id)
           .map(c => ({
@@ -831,7 +832,14 @@ const server = http.createServer((req, res) => {
         res.end('Server Error');
         return;
       }
-      res.writeHead(200, { 'Content-Type': contentType });
+      const noCacheHeaders = (ext === '.html' || ext === '.js' || ext === '.css' || ext === '.json')
+        ? {
+            'Cache-Control': 'no-store, no-cache, must-revalidate',
+            'Pragma': 'no-cache',
+            'Expires': '0'
+          }
+        : {};
+      res.writeHead(200, { 'Content-Type': contentType, ...noCacheHeaders });
       res.end(content);
     });
   });

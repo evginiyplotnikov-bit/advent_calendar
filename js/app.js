@@ -42,7 +42,7 @@ class AdventApp {
   init() {
     // 0. Fetch real-time server Kyiv date & dynamic tasks
     this.fetchServerTime();
-    this.fetchTasks();
+    this.fetchTasks(() => this.initTaskEditor());
 
     // 1. Initialize 3D Scene
     this.scene3D = new window.AdventScene3D("scene3d-container", (day) => {
@@ -130,13 +130,13 @@ class AdventApp {
     return this.realKyivAdventDay || 0;
   }
 
-  fetchTasks() {
-    fetch('/api/tasks', { cache: 'no-store' })
+  fetchTasks(onDone = null) {
+    fetch(`/api/tasks?_=${Date.now()}`, { cache: 'no-store' })
       .then(r => r.json())
       .then(data => {
         if (data.success && Array.isArray(data.tasks) && data.tasks.length > 0) {
           this.applyUpdatedTasks(data.tasks);
-          this.initTaskEditor();
+          if (typeof onDone === 'function') onDone(data.tasks);
         }
       })
       .catch(() => {});
@@ -159,7 +159,10 @@ class AdventApp {
 
     const dayModal = document.getElementById("day-modal");
     if (dayModal && dayModal.classList.contains("active") && this.activeDay) {
-      this.openDayModal(this.activeDay);
+      const updatedDay = tasks.find(d => d.day === this.activeDay);
+      if (updatedDay) {
+        this.renderDayModalTaskFields(updatedDay);
+      }
     }
   }
 
@@ -273,11 +276,17 @@ class AdventApp {
         this.applyServerKyivTime(kyiv);
       };
 
-      this.multiplayer.onTasksUpdated = (tasks) => {
+      this.multiplayer.onTasksUpdated = (tasks, silent = false) => {
         if (Array.isArray(tasks) && tasks.length > 0) {
           this.applyUpdatedTasks(tasks);
-          this.initTaskEditor();
-          this.showToast("✨ Завдання оновлено вчителем!");
+          const adminModal = document.getElementById("admin-modal");
+          const viewTasks = document.getElementById("admin-view-tasks");
+          if (!adminModal || !adminModal.classList.contains("active") || !viewTasks || viewTasks.style.display === "none") {
+            this.initTaskEditor();
+          }
+          if (!silent) {
+            this.showToast("✨ Завдання оновлено вчителем!");
+          }
         }
       };
 
@@ -563,6 +572,17 @@ class AdventApp {
     }
   }
 
+  renderDayModalTaskFields(dayData) {
+    if (!dayData) return;
+    document.getElementById("modal-day-num").textContent = `ДЕНЬ ${dayData.day}`;
+    document.getElementById("modal-category").textContent = dayData.category;
+    document.getElementById("modal-xp-badge").textContent = `+${dayData.xp} XP`;
+    document.getElementById("modal-title").textContent = `${dayData.emoji} ${dayData.title}`;
+    document.getElementById("modal-task-text").textContent = dayData.task;
+    document.getElementById("modal-elf-tip").textContent = dayData.elfTip;
+    document.getElementById("modal-joke-text").textContent = dayData.joke;
+  }
+
   openDayModal(day) {
     this.activeDay = day;
     const dayData = (window.ADVENT_DAYS || []).find(d => d.day === day);
@@ -576,10 +596,7 @@ class AdventApp {
       window.holidayAudio.playGiftOpen();
     }
 
-    document.getElementById("modal-day-num").textContent = `ДЕНЬ ${day}`;
-    document.getElementById("modal-category").textContent = dayData.category;
-    document.getElementById("modal-xp-badge").textContent = `+${dayData.xp} XP`;
-    document.getElementById("modal-title").textContent = `${dayData.emoji} ${dayData.title}`;
+    this.renderDayModalTaskFields(dayData);
 
     const unlockedContent = document.getElementById("modal-unlocked-content");
     const lockedContent = document.getElementById("modal-locked-content");
@@ -588,9 +605,8 @@ class AdventApp {
       unlockedContent.style.display = "flex";
       lockedContent.style.display = "none";
 
-      document.getElementById("modal-task-text").textContent = dayData.task;
-      document.getElementById("modal-elf-tip").textContent = dayData.elfTip;
-      document.getElementById("modal-joke-text").textContent = dayData.joke;
+      // Also sync latest tasks from server in case WebSocket slept on mobile
+      this.fetchTasks();
 
       // Reset proof picker state
       this.pendingProofDataUrl = null;
@@ -1338,6 +1354,7 @@ class AdventApp {
         if (viewSubs) viewSubs.style.display = "none";
         if (viewTasks) viewTasks.style.display = "flex";
         this.initTaskEditor();
+        this.fetchTasks(() => this.initTaskEditor());
       });
     }
 

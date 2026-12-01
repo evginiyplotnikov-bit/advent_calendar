@@ -150,6 +150,9 @@ class ClassMultiplayer {
         if (msg.serverKyivTime && this.onServerTime) {
           this.onServerTime(msg.serverKyivTime);
         }
+        if (Array.isArray(msg.tasks) && msg.tasks.length > 0 && this.onTasksUpdated) {
+          this.onTasksUpdated(msg.tasks, true);
+        }
         // Load initial players
         if (msg.players) {
           msg.players.forEach(p => {
