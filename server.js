@@ -415,8 +415,8 @@ function handleClientMessage(client, msg) {
 
     case 'move':
       if (typeof msg.x === 'number' && typeof msg.z === 'number') {
-        client.x = Math.max(-105, Math.min(105, msg.x));
-        client.z = Math.max(-105, Math.min(105, msg.z));
+        client.x = Math.max(-148, Math.min(148, msg.x));
+        client.z = Math.max(-148, Math.min(148, msg.z));
 
         broadcast({
           type: 'player_moved',

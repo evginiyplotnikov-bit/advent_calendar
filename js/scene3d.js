@@ -73,7 +73,7 @@ class AdventScene3D {
     this.controls.dampingFactor = 0.05;
     this.controls.maxPolarAngle = Math.PI / 2 - 0.05; // Don't go below ground
     this.controls.minDistance = 6;
-    this.controls.maxDistance = 165;
+    this.controls.maxDistance = 230;
     this.controls.target.copy(this.defaultLookAt);
 
     // 5. Lighting
@@ -159,8 +159,8 @@ class AdventScene3D {
   }
 
   createSnowTerrain() {
-    // Huge round snow field for exploration
-    const terrainGeo = new THREE.CylinderGeometry(115, 122, 2, 64);
+    // Huge expanded round snow world for exploration
+    const terrainGeo = new THREE.CylinderGeometry(162, 170, 2, 72);
     const terrainMat = new THREE.MeshStandardMaterial({
       color: 0xeef5fc,
       roughness: 0.9,
@@ -173,48 +173,66 @@ class AdventScene3D {
     this.terrain = terrain;
     this.scene.add(terrain);
 
-    // Decorative snow drifts & hills around edges
+    // Decorative snow drifts & hills around expanded edges
     const hillMat = new THREE.MeshStandardMaterial({ color: 0xe8f0fa, roughness: 0.95 });
-    for (let i = 0; i < 28; i++) {
-      const angle = (i / 28) * Math.PI * 2;
-      const radius = 92 + (Math.random() * 18);
-      const hillGeo = new THREE.SphereGeometry(6 + Math.random() * 5, 16, 12);
+    for (let i = 0; i < 40; i++) {
+      const angle = (i / 40) * Math.PI * 2;
+      const radius = 136 + (Math.random() * 20);
+      const hillGeo = new THREE.SphereGeometry(7 + Math.random() * 6, 16, 12);
       const hill = new THREE.Mesh(hillGeo, hillMat);
-      hill.position.set(Math.cos(angle) * radius, 0.8, Math.sin(angle) * radius);
-      hill.scale.set(1.6, 0.65, 1.6);
+      hill.position.set(Math.cos(angle) * radius, 0.9, Math.sin(angle) * radius);
+      hill.scale.set(1.7, 0.65, 1.7);
       hill.receiveShadow = true;
       this.scene.add(hill);
     }
   }
 
   createFrozenLake() {
-    // Icy frozen skating pond
-    const lakeGeo = new THREE.CircleGeometry(8.5, 32);
+    // Expanded icy frozen skating pond
+    const lakeGeo = new THREE.CircleGeometry(10.5, 36);
     const lakeMat = new THREE.MeshStandardMaterial({
       color: 0x98d6f5,
-      roughness: 0.15,
-      metalness: 0.35,
+      roughness: 0.14,
+      metalness: 0.38,
       transparent: true,
       opacity: 0.92
     });
 
     const lake = new THREE.Mesh(lakeGeo, lakeMat);
     lake.rotation.x = -Math.PI / 2;
-    lake.position.set(-25, 0.02, 14);
+    lake.position.set(-26, 0.02, 16);
     lake.receiveShadow = true;
     this.scene.add(lake);
 
     // Rim of snow mounds around lake
     const rimMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 });
-    for (let i = 0; i < 18; i++) {
-      const angle = (i / 18) * Math.PI * 2;
-      const x = -25 + Math.cos(angle) * 8.6;
-      const z = 14 + Math.sin(angle) * 8.6;
+    for (let i = 0; i < 22; i++) {
+      const angle = (i / 22) * Math.PI * 2;
+      const x = -26 + Math.cos(angle) * 10.6;
+      const z = 16 + Math.sin(angle) * 10.6;
       const lump = new THREE.Mesh(new THREE.SphereGeometry(0.8 + Math.random() * 0.4, 8, 8), rimMat);
       lump.position.set(x, 0.2, z);
       lump.scale.set(1.2, 0.4, 1.2);
       this.scene.add(lump);
     }
+
+    // Cozy lakeside benches & festive ice rink arch
+    const benchMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.8 });
+    [-20, -32].forEach((bx, idx) => {
+      const bench = new THREE.Group();
+      const seat = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.14, 0.75), benchMat);
+      seat.position.y = 0.52;
+      const back = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.55, 0.12), benchMat);
+      back.position.set(0, 0.85, -0.32);
+      const leg1 = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.52, 0.65), benchMat);
+      leg1.position.set(-1.0, 0.26, 0);
+      const leg2 = leg1.clone();
+      leg2.position.x = 1.0;
+      bench.add(seat, back, leg1, leg2);
+      bench.position.set(bx, 0, idx === 0 ? 5.2 : 26.8);
+      bench.rotation.y = idx === 0 ? -0.4 : 2.7;
+      this.scene.add(bench);
+    });
   }
 
   _createGlowTexture(innerColor, midColor) {
@@ -566,7 +584,14 @@ class AdventScene3D {
       { x: -12, z: -80, s: 1.4 }, { x: -48, z: -70, s: 1.3 }, { x: -86, z: 5, s: 1.5 },
       { x: 0, z: 62, s: 1.1 }, { x: -38, z: 48, s: 1.2 }, { x: 48, z: 42, s: 1.3 },
       { x: 52, z: -36, s: 1.2 }, { x: -52, z: -42, s: 1.4 }, { x: 88, z: -10, s: 1.3 },
-      { x: -85, z: -35, s: 1.4 }, { x: -42, z: 82, s: 1.3 }, { x: 35, z: 84, s: 1.4 }
+      { x: -85, z: -35, s: 1.4 }, { x: -42, z: 82, s: 1.3 }, { x: 35, z: 84, s: 1.4 },
+      // Expanded outer winter forest belt (radius 102..136)
+      { x: -112, z: -65, s: 1.7 }, { x: -124, z: -18, s: 1.5 }, { x: -116, z: 34, s: 1.6 },
+      { x: -94, z: 82, s: 1.5 }, { x: -46, z: 112, s: 1.7 }, { x: 4, z: 118, s: 1.6 },
+      { x: 52, z: 112, s: 1.5 }, { x: 96, z: 80, s: 1.6 }, { x: 118, z: 32, s: 1.7 },
+      { x: 124, z: -22, s: 1.5 }, { x: 110, z: -72, s: 1.6 }, { x: 64, z: -108, s: 1.5 },
+      { x: -64, z: -108, s: 1.5 }, { x: -102, z: -96, s: 1.4 }, { x: 102, z: -98, s: 1.4 },
+      { x: -130, z: 6, s: 1.6 }, { x: 132, z: 4, s: 1.6 }, { x: -8, z: 130, s: 1.7 }
     ];
 
     treePositions.forEach(p => {
@@ -597,41 +622,53 @@ class AdventScene3D {
   }
 
   createWinterVillage() {
-    // 22 Cozy Festive Houses spread across districts of the big winter town
+    // 32 Modern Two-Story Festive Houses spread across the expanded winter town
     const houses = [
       // Central North District (flanking the avenue to the School)
-      { x: -16, z: -16, rotY: 0.45, wallColor: 0xb91c1c, roofColor: 0x334155, scale: 1.15 }, // Резиденція Миколая
-      { x: 16, z: -16, rotY: -0.45, wallColor: 0x15803d, roofColor: 0x475569, scale: 1.1 },  // Майстерня ельфів
-      { x: -25, z: -32, rotY: 0.35, wallColor: 0x9333ea, roofColor: 0x312e81, scale: 1.0 },   // Будиночок казок
-      { x: 25, z: -32, rotY: -0.35, wallColor: 0x0f766e, roofColor: 0x1e293b, scale: 1.0 },  // Хатинка лісника
+      { x: -16, z: -16, rotY: 0.45, wallColor: 0xe2e8f0, roofColor: 0x1e293b, scale: 1.15 },
+      { x: 16, z: -16, rotY: -0.45, wallColor: 0xf1f5f9, roofColor: 0x0f172a, scale: 1.1 },
+      { x: -25, z: -32, rotY: 0.35, wallColor: 0xdbeafe, roofColor: 0x1e293b, scale: 1.02 },
+      { x: 25, z: -32, rotY: -0.35, wallColor: 0xfef3c7, roofColor: 0x27272a, scale: 1.02 },
 
       // West & Lake District
-      { x: -36, z: -6, rotY: 1.25, wallColor: 0xd97706, roofColor: 0x3f3f46, scale: 1.05 },  // Снігова пекарня
-      { x: -55, z: -28, rotY: 0.8, wallColor: 0xbe123c, roofColor: 0x1e293b, scale: 1.1 },   // Пряникова хатинка
-      { x: -58, z: 28, rotY: 2.1, wallColor: 0x0369a1, roofColor: 0x334155, scale: 1.05 },   // Будиночок на березі
-      { x: -34, z: 54, rotY: 2.7, wallColor: 0x4338ca, roofColor: 0x1e293b, scale: 1.0 },    // Обсерваторія зірочок
-      { x: -76, z: -12, rotY: 1.4, wallColor: 0xb45309, roofColor: 0x334155, scale: 1.05 },  // Західна хатинка
-      { x: -72, z: 42, rotY: 2.3, wallColor: 0x0f766e, roofColor: 0x1e293b, scale: 1.0 },   // Зимова кав'ярня
-      { x: -46, z: -56, rotY: 0.55, wallColor: 0x1d4ed8, roofColor: 0x334155, scale: 1.1 },  // Будинок музики
+      { x: -36, z: -6, rotY: 1.25, wallColor: 0xfde68a, roofColor: 0x1e293b, scale: 1.05 },
+      { x: -55, z: -28, rotY: 0.8, wallColor: 0xfecdd3, roofColor: 0x1e293b, scale: 1.1 },
+      { x: -58, z: 28, rotY: 2.1, wallColor: 0xe0f2fe, roofColor: 0x334155, scale: 1.05 },
+      { x: -34, z: 54, rotY: 2.7, wallColor: 0xe0e7ff, roofColor: 0x1e293b, scale: 1.02 },
+      { x: -76, z: -12, rotY: 1.4, wallColor: 0xfef3c7, roofColor: 0x334155, scale: 1.05 },
+      { x: -72, z: 42, rotY: 2.3, wallColor: 0xd1fae5, roofColor: 0x1e293b, scale: 1.02 },
+      { x: -46, z: -56, rotY: 0.55, wallColor: 0xdbeafe, roofColor: 0x1e293b, scale: 1.1 },
 
       // East & South-East District
-      { x: 35, z: -6, rotY: -1.25, wallColor: 0x1d4ed8, roofColor: 0x1e293b, scale: 1.1 },   // Шкільний клуб 6-Л
-      { x: 56, z: -26, rotY: -0.8, wallColor: 0xb45309, roofColor: 0x27272a, scale: 1.05 },  // Майстерня іграшок
-      { x: 60, z: 26, rotY: -2.1, wallColor: 0x047857, roofColor: 0x334155, scale: 1.1 },   // Пошта Діда Мороза
-      { x: 32, z: 56, rotY: -2.7, wallColor: 0x7e22ce, roofColor: 0x1e293b, scale: 1.0 },   // Клуб сніговиків
-      { x: 76, z: -8, rotY: -1.5, wallColor: 0xdc2626, roofColor: 0x334155, scale: 1.05 },   // Східна садиба
-      { x: 74, z: 44, rotY: -2.3, wallColor: 0x0284c7, roofColor: 0x1e293b, scale: 1.0 },   // Крижана майстерня
-      { x: 46, z: -56, rotY: -0.55, wallColor: 0x15803d, roofColor: 0x334155, scale: 1.1 },  // Зелена хатинка
+      { x: 35, z: -6, rotY: -1.25, wallColor: 0xdbeafe, roofColor: 0x1e293b, scale: 1.1 },
+      { x: 56, z: -26, rotY: -0.8, wallColor: 0xfef3c7, roofColor: 0x27272a, scale: 1.05 },
+      { x: 60, z: 26, rotY: -2.1, wallColor: 0xd1fae5, roofColor: 0x334155, scale: 1.1 },
+      { x: 32, z: 56, rotY: -2.7, wallColor: 0xf3e8ff, roofColor: 0x1e293b, scale: 1.02 },
+      { x: 76, z: -8, rotY: -1.5, wallColor: 0xffe4e6, roofColor: 0x334155, scale: 1.05 },
+      { x: 74, z: 44, rotY: -2.3, wallColor: 0xe0f2fe, roofColor: 0x1e293b, scale: 1.02 },
+      { x: 46, z: -56, rotY: -0.55, wallColor: 0xdcfce7, roofColor: 0x334155, scale: 1.1 },
 
       // Southern Neighborhood
-      { x: -16, z: 62, rotY: 3.0, wallColor: 0xe11d48, roofColor: 0x334155, scale: 1.05 },   // Південна садиба
-      { x: 16, z: 64, rotY: -3.0, wallColor: 0xd97706, roofColor: 0x1e293b, scale: 1.05 },   // Будинок ліхтарника
-      { x: -50, z: 68, rotY: 2.6, wallColor: 0x6d28d9, roofColor: 0x312e81, scale: 1.0 },    // Хатинка зірочок
-      { x: 52, z: 68, rotY: -2.6, wallColor: 0x059669, roofColor: 0x1e293b, scale: 1.0 }    // Святкова вітальня
+      { x: -16, z: 62, rotY: 3.0, wallColor: 0xffe4e6, roofColor: 0x1e293b, scale: 1.05 },
+      { x: 16, z: 64, rotY: -3.0, wallColor: 0xfef3c7, roofColor: 0x1e293b, scale: 1.05 },
+      { x: -50, z: 68, rotY: 2.6, wallColor: 0xede9fe, roofColor: 0x1e293b, scale: 1.02 },
+      { x: 52, z: 68, rotY: -2.6, wallColor: 0xd1fae5, roofColor: 0x1e293b, scale: 1.02 },
+
+      // Expanded Outer Modern Villa Suburbs (radius 88..112)
+      { x: -96, z: -38, rotY: 1.1, wallColor: 0xe2e8f0, roofColor: 0x0f172a, scale: 1.12 },
+      { x: -102, z: 14, rotY: 1.65, wallColor: 0xdbeafe, roofColor: 0x1e293b, scale: 1.1 },
+      { x: -90, z: 58, rotY: 2.25, wallColor: 0xfef3c7, roofColor: 0x1e293b, scale: 1.08 },
+      { x: 96, z: -36, rotY: -1.1, wallColor: 0xd1fae5, roofColor: 0x0f172a, scale: 1.12 },
+      { x: 104, z: 16, rotY: -1.65, wallColor: 0xf1f5f9, roofColor: 0x1e293b, scale: 1.1 },
+      { x: 90, z: 60, rotY: -2.25, wallColor: 0xfce7f3, roofColor: 0x1e293b, scale: 1.08 },
+      { x: -34, z: 96, rotY: 2.85, wallColor: 0xe0f2fe, roofColor: 0x1e293b, scale: 1.1 },
+      { x: 34, z: 96, rotY: -2.85, wallColor: 0xfef9c3, roofColor: 0x0f172a, scale: 1.1 },
+      { x: -72, z: -72, rotY: 0.75, wallColor: 0xe2e8f0, roofColor: 0x1e293b, scale: 1.08 },
+      { x: 72, z: -72, rotY: -0.75, wallColor: 0xdbeafe, roofColor: 0x1e293b, scale: 1.08 }
     ];
 
-    houses.forEach(h => {
-      const house = this.buildCozyHouse(h.wallColor, h.roofColor, h.scale);
+    houses.forEach((h, idx) => {
+      const house = this.buildCozyHouse(h.wallColor, h.roofColor, h.scale, idx);
       house.position.set(h.x, 0, h.z);
       house.rotation.y = h.rotY;
       this.scene.add(house);
@@ -640,7 +677,11 @@ class AdventScene3D {
     // Grand 3D School modeled after the photo: ОЗО "СОФІЇВСЬКО-БОРЩАГІВСЬКИЙ ЛІЦЕЙ"
     this.createLyceumSchool(0, -58);
 
-    // Festive glowing street lamps along the big town paths
+    // Festive Hot Cocoa & Gingerbread Market Pavilion & Glowing Star Archway
+    this.createHolidayMarketStall(15, 22);
+    this.createFestiveStarArch(0, 42);
+
+    // Festive glowing street lamps along the expanded big town paths
     const lampPositions = [
       { x: -9, z: -9 }, { x: 9, z: -9 },
       { x: -24, z: -8 }, { x: 24, z: -8 },
@@ -650,13 +691,116 @@ class AdventScene3D {
       { x: -22, z: 42 }, { x: 22, z: 42 },
       { x: 0, z: 32 }, { x: -14, z: -38 }, { x: 14, z: -38 },
       { x: -64, z: 4 }, { x: 64, z: 4 },
-      { x: -30, z: 68 }, { x: 30, z: 68 }
+      { x: -30, z: 68 }, { x: 30, z: 68 },
+      { x: -86, z: 26 }, { x: 86, z: 26 },
+      { x: -84, z: -24 }, { x: 84, z: -24 },
+      { x: 0, z: 86 }, { x: -56, z: 86 }, { x: 56, z: 86 }
     ];
     lampPositions.forEach(lp => {
       const lamp = this.createStreetLamp();
       lamp.position.set(lp.x, 0, lp.z);
       this.scene.add(lamp);
     });
+  }
+
+  createHolidayMarketStall(posX, posZ) {
+    const stall = new THREE.Group();
+    const woodMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.85 });
+    const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.7 });
+    const redMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.6 });
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0xf59e0b, emissiveIntensity: 0.8 });
+
+    // Wooden counter & 4 corner posts
+    const counter = new THREE.Mesh(new THREE.BoxGeometry(4.2, 1.15, 2.2), woodMat);
+    counter.position.y = 0.58;
+    counter.castShadow = true;
+    stall.add(counter);
+
+    [[-1.9, -0.95], [1.9, -0.95], [-1.9, 0.95], [1.9, 0.95]].forEach(([px, pz]) => {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.18, 2.9, 0.18), woodMat);
+      post.position.set(px, 1.45, pz);
+      stall.add(post);
+    });
+
+    // Candy-striped awning roof + snow layer
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.35, 3.0), redMat);
+    roof.position.y = 3.05;
+    roof.rotation.x = 0.12;
+    stall.add(roof);
+
+    const roofSnow = new THREE.Mesh(new THREE.BoxGeometry(4.9, 0.22, 3.1), whiteMat);
+    roofSnow.position.y = 3.24;
+    roofSnow.rotation.x = 0.12;
+    stall.add(roofSnow);
+
+    // Hot cocoa mugs on counter
+    [-0.9, 0.0, 0.9].forEach(mx => {
+      const mug = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.14, 0.28, 10), redMat);
+      mug.position.set(mx, 1.3, 0.55);
+      const cream = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 8), whiteMat);
+      cream.position.set(mx, 1.44, 0.55);
+      stall.add(mug, cream);
+    });
+
+    // Glowing Cocoa Signboard
+    const sc = document.createElement('canvas');
+    sc.width = 384;
+    sc.height = 96;
+    const sctx = sc.getContext('2d');
+    sctx.fillStyle = '#7f1d1d';
+    sctx.beginPath();
+    sctx.roundRect(6, 6, 372, 84, 18);
+    sctx.fill();
+    sctx.strokeStyle = '#fde047';
+    sctx.lineWidth = 5;
+    sctx.stroke();
+    sctx.fillStyle = '#fef08a';
+    sctx.font = 'bold 34px "Montserrat", sans-serif';
+    sctx.textAlign = 'center';
+    sctx.textBaseline = 'middle';
+    sctx.fillText('☕ КАКАО & ПРЯНИКИ 🍪', 192, 48);
+
+    const sign = new THREE.Mesh(
+      new THREE.PlaneGeometry(3.4, 0.85),
+      new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sc) })
+    );
+    sign.position.set(0, 3.65, 1.35);
+    stall.add(sign);
+
+    // Fairy string under awning
+    for (let i = -3; i <= 3; i++) {
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 8), goldMat);
+      bulb.position.set(i * 0.62, 2.8, 1.45);
+      stall.add(bulb);
+    }
+
+    stall.position.set(posX, 0, posZ);
+    stall.rotation.y = -0.55;
+    this.scene.add(stall);
+  }
+
+  createFestiveStarArch(posX, posZ) {
+    const arch = new THREE.Group();
+    const poleMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, metalness: 0.3, roughness: 0.4 });
+    const glowMat = new THREE.MeshStandardMaterial({ color: 0xffd700, emissive: 0xf59e0b, emissiveIntensity: 1.8 });
+
+    [-4.2, 4.2].forEach(px => {
+      const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.35, 5.0, 12), poleMat);
+      pillar.position.set(px, 2.5, 0);
+      pillar.castShadow = true;
+      arch.add(pillar);
+    });
+
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(4.2, 0.24, 10, 28, Math.PI), glowMat);
+    ring.position.y = 4.8;
+    arch.add(ring);
+
+    const topStar = new THREE.Mesh(new THREE.OctahedronGeometry(0.7, 0), glowMat);
+    topStar.position.y = 9.2;
+    arch.add(topStar);
+
+    arch.position.set(posX, 0, posZ);
+    this.scene.add(arch);
   }
 
   // 3D School modeled on ОЗО "СОФІЇВСЬКО-БОРЩАГІВСЬКИЙ ЛІЦЕЙ" photo
@@ -840,103 +984,173 @@ class AdventScene3D {
     this.scene.add(school);
   }
 
-  buildCozyHouse(wallColor, roofColor, scale = 1) {
+  buildCozyHouse(wallColor, roofColor, scale = 1, variant = 0) {
     const group = new THREE.Group();
 
-    const wallMat = new THREE.MeshStandardMaterial({ color: wallColor, roughness: 0.8 });
-    const woodMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.9 });
-    const roofMat = new THREE.MeshStandardMaterial({ color: roofColor, roughness: 0.85 });
-    const snowMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.9 });
+    const wallMat = new THREE.MeshStandardMaterial({ color: wallColor, roughness: 0.72 });
+    const accentWoodMat = new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.78 });
+    const frameDarkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.35, roughness: 0.45 });
+    const roofMat = new THREE.MeshStandardMaterial({ color: roofColor, roughness: 0.7 });
+    const snowMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.88 });
+    const glassRailMat = new THREE.MeshStandardMaterial({
+      color: 0xbae6fd,
+      transparent: true,
+      opacity: 0.45,
+      roughness: 0.12,
+      metalness: 0.2
+    });
     const windowMat = new THREE.MeshStandardMaterial({
       color: 0xfef08a,
       emissive: 0xf59e0b,
-      emissiveIntensity: 1.3,
-      roughness: 0.2
+      emissiveIntensity: 1.45,
+      roughness: 0.18
+    });
+    const ledStripMat = new THREE.MeshStandardMaterial({
+      color: 0xfde047,
+      emissive: 0xfbbf24,
+      emissiveIntensity: 1.8
     });
 
-    // Foundation
-    const base = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.4, 5.4), new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.9 }));
-    base.position.y = 0.2;
+    // 1. Modern Concrete Terrace Plinth
+    const base = new THREE.Mesh(
+      new THREE.BoxGeometry(8.2, 0.45, 7.2),
+      new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.85 })
+    );
+    base.position.set(0, 0.22, 0.25);
     base.receiveShadow = true;
     group.add(base);
 
-    // Main Walls
-    const walls = new THREE.Mesh(new THREE.BoxGeometry(5.8, 3.6, 4.8), wallMat);
-    walls.position.y = 2.2;
-    walls.castShadow = true;
-    walls.receiveShadow = true;
-    group.add(walls);
+    // 2. Ground Floor (Modern wide facade + wooden accent cladding)
+    const floor1 = new THREE.Mesh(new THREE.BoxGeometry(7.2, 3.1, 5.6), wallMat);
+    floor1.position.set(0, 2.0, 0);
+    floor1.castShadow = true;
+    floor1.receiveShadow = true;
+    group.add(floor1);
 
-    // Wooden corner beams
-    [[-2.9, -2.4], [2.9, -2.4], [-2.9, 2.4], [2.9, 2.4]].forEach(([bx, bz]) => {
-      const beam = new THREE.Mesh(new THREE.BoxGeometry(0.28, 3.7, 0.28), woodMat);
-      beam.position.set(bx, 2.2, bz);
-      group.add(beam);
+    const woodPanel = new THREE.Mesh(new THREE.BoxGeometry(2.4, 3.08, 5.66), accentWoodMat);
+    woodPanel.position.set(variant % 2 === 0 ? -2.1 : 2.1, 2.0, 0);
+    group.add(woodPanel);
+
+    // Inter-floor modern cornice slab + glowing warm LED strip
+    const floorDivider = new THREE.Mesh(new THREE.BoxGeometry(7.6, 0.28, 6.2), frameDarkMat);
+    floorDivider.position.set(0, 3.62, 0.2);
+    group.add(floorDivider);
+
+    const ledStrip = new THREE.Mesh(new THREE.BoxGeometry(7.55, 0.08, 0.12), ledStripMat);
+    ledStrip.position.set(0, 3.52, 3.28);
+    group.add(ledStrip);
+
+    // 3. Second Floor (Architectural modern upper volume + panoramic balcony)
+    const upperOffset = variant % 2 === 0 ? 0.25 : -0.25;
+    const floor2 = new THREE.Mesh(new THREE.BoxGeometry(6.6, 2.85, 5.0), wallMat);
+    floor2.position.set(upperOffset, 5.15, -0.25);
+    floor2.castShadow = true;
+    floor2.receiveShadow = true;
+    group.add(floor2);
+
+    // Second-floor front balcony deck & glass railing
+    const balconyFloor = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.18, 1.5), accentWoodMat);
+    balconyFloor.position.set(upperOffset, 3.82, 2.95);
+    group.add(balconyFloor);
+
+    const railFront = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.85, 0.08), glassRailMat);
+    railFront.position.set(upperOffset, 4.3, 3.66);
+    const railTop = new THREE.Mesh(new THREE.BoxGeometry(6.26, 0.08, 0.14), frameDarkMat);
+    railTop.position.set(upperOffset, 4.74, 3.66);
+    group.add(railFront, railTop);
+
+    [-3.05, 3.05].forEach(rx => {
+      const sideGlass = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.85, 1.4), glassRailMat);
+      sideGlass.position.set(upperOffset + rx, 4.3, 2.96);
+      group.add(sideGlass);
     });
 
-    // Pitched Roof (4-sided pyramid/cone rotated 45 deg)
-    const roof = new THREE.Mesh(new THREE.ConeGeometry(4.6, 2.8, 4), roofMat);
-    roof.position.y = 5.3;
+    // 4. Modern Gabled / Sloped Roof with Thick Cozy Snow Cover
+    const roof = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 5.3, 2.2, 4), roofMat);
+    roof.position.set(upperOffset, 7.65, -0.25);
     roof.rotation.y = Math.PI / 4;
+    roof.scale.set(1.18, 1.0, 0.96);
     roof.castShadow = true;
     group.add(roof);
 
-    // Snow cap on roof
-    const roofSnow = new THREE.Mesh(new THREE.ConeGeometry(4.75, 2.6, 4), snowMat);
-    roofSnow.position.y = 5.48;
+    const roofSnow = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 5.42, 2.05, 4), snowMat);
+    roofSnow.position.set(upperOffset, 7.82, -0.25);
     roofSnow.rotation.y = Math.PI / 4;
+    roofSnow.scale.set(1.18, 1.0, 0.96);
     group.add(roofSnow);
 
-    // Chimney
-    const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.8, 2.2, 0.8), new THREE.MeshStandardMaterial({ color: 0x7f1d1d, roughness: 0.85 }));
-    chimney.position.set(1.4, 5.5, -0.6);
+    // Sleek Tall Chimney + Rising Smoke
+    const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.75, 2.4, 0.75), frameDarkMat);
+    chimney.position.set(upperOffset + 1.8, 7.8, -0.8);
     chimney.castShadow = true;
     group.add(chimney);
 
-    // Chimney smoke puffs
     for (let s = 0; s < 3; s++) {
       const puff = new THREE.Mesh(
         new THREE.SphereGeometry(0.28 + s * 0.08, 8, 8),
         new THREE.MeshBasicMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.55 - s * 0.12 })
       );
-      puff.position.set(1.4, 6.8 + s * 0.7, -0.6);
+      puff.position.set(upperOffset + 1.8, 9.1 + s * 0.7, -0.8);
       group.add(puff);
       this.chimneySmokes.push({
         mesh: puff,
-        baseY: 6.7,
+        baseY: 9.0,
         offset: s * 0.85 + Math.random() * 2
       });
     }
 
-    // Front Door
-    const door = new THREE.Mesh(new THREE.BoxGeometry(1.1, 2.1, 0.16), woodMat);
-    door.position.set(0, 1.45, 2.42);
-    group.add(door);
+    // 5. Modern Front Entrance Door + Canopy Pillars + Christmas Wreath
+    const doorX = variant % 2 === 0 ? -1.8 : 1.8;
+    const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(1.35, 2.45, 0.18), frameDarkMat);
+    doorFrame.position.set(doorX, 1.65, 2.82);
+    const doorGlass = new THREE.Mesh(new THREE.BoxGeometry(0.5, 1.8, 0.22), windowMat);
+    doorGlass.position.set(doorX, 1.75, 2.84);
+    group.add(doorFrame, doorGlass);
 
-    // Christmas Wreath on Door
     const wreath = new THREE.Mesh(
       new THREE.TorusGeometry(0.32, 0.08, 8, 14),
-      new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.6 })
+      new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.55 })
     );
-    wreath.position.set(0, 1.85, 2.52);
+    wreath.position.set(doorX, 2.15, 2.98);
     group.add(wreath);
 
-    // Glowing Windows (Front, Left, Right)
-    [-1.7, 1.7].forEach(wx => {
-      const win = new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.0, 0.14), windowMat);
-      win.position.set(wx, 2.3, 2.42);
-      group.add(win);
-    });
-    [-2.92, 2.92].forEach(wx => {
-      const sideWin = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.0, 1.2), windowMat);
-      sideWin.position.set(wx, 2.3, 0);
-      group.add(sideWin);
+    [-3.3, 3.3].forEach(px => {
+      const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 3.15, 8), frameDarkMat);
+      pillar.position.set(px, 2.0, 3.25);
+      group.add(pillar);
     });
 
-    // Warm Porch Lantern
-    const lantern = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), windowMat);
-    lantern.position.set(0.8, 2.45, 2.65);
-    group.add(lantern);
+    // 6. Large Panoramic Windows on Ground & 2nd Floor (Front + Sides)
+    const addModernWindow = (wx, wy, wz, w, h, d) => {
+      const fr = new THREE.Mesh(new THREE.BoxGeometry(w + 0.18, h + 0.18, d), frameDarkMat);
+      fr.position.set(wx, wy, wz);
+      const gl = new THREE.Mesh(new THREE.BoxGeometry(w, h, d + 0.04), windowMat);
+      gl.position.set(wx, wy, wz);
+      group.add(fr, gl);
+    };
+
+    // 1st floor big lounge window
+    const loungeX = variant % 2 === 0 ? 1.5 : -1.5;
+    addModernWindow(loungeX, 1.95, 2.82, 2.6, 1.85, 0.14);
+
+    // 2nd floor panoramic windows opening to balcony
+    addModernWindow(upperOffset - 1.55, 5.15, 2.26, 2.1, 1.8, 0.14);
+    addModernWindow(upperOffset + 1.55, 5.15, 2.26, 2.1, 1.8, 0.14);
+
+    // Side windows on both 1st & 2nd floors
+    [-3.62, 3.62].forEach(sx => {
+      addModernWindow(sx, 2.0, 0, 0.14, 1.5, 2.2);
+    });
+    [upperOffset - 3.32, upperOffset + 3.32].forEach(sx => {
+      addModernWindow(sx, 5.15, -0.25, 0.14, 1.45, 2.0);
+    });
+
+    // Warm Porch Wall Sconce Lanterns
+    [-0.9, 0.9].forEach(lx => {
+      const sconce = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), windowMat);
+      sconce.position.set(doorX + lx, 2.6, 2.98);
+      group.add(sconce);
+    });
 
     group.scale.set(scale, scale, scale);
     return group;
@@ -974,36 +1188,44 @@ class AdventScene3D {
   createVillageNPCs() {
     const npcConfigs = [
       {
+        name: "Віка Говорун", avatar: "vika", displayAvatar: "💖", color: 0xf3e4a8, plainLabel: true,
+        waypoints: [{ x: 5.5, z: 12.5 }, { x: 11.5, z: 5.5 }, { x: -5.5, z: 14.5 }, { x: -10.5, z: 4.5 }]
+      },
+      {
+        name: "Капібара Юзу", avatar: "🦫", color: 0xa47148,
+        waypoints: [{ x: -16, z: 18 }, { x: -22, z: 6 }, { x: -12, z: -6 }, { x: 4, z: 22 }]
+      },
+      {
+        name: "Містер Пряник", avatar: "🍪", color: 0xb5651d,
+        waypoints: [{ x: 14, z: 16 }, { x: 24, z: 26 }, { x: 6, z: 32 }, { x: 22, z: 4 }]
+      },
+      {
+        name: "Єті Сніжок", avatar: "yeti", displayAvatar: "❄️", color: 0xbae6fd,
+        waypoints: [{ x: -42, z: -12 }, { x: -64, z: 10 }, { x: -46, z: 38 }, { x: -28, z: -26 }]
+      },
+      {
+        name: "Робот Піксель", avatar: "🤖", color: 0x38bdf8,
+        waypoints: [{ x: 32, z: -14 }, { x: 56, z: -8 }, { x: 46, z: 28 }, { x: 18, z: -28 }]
+      },
+      {
+        name: "Принц Лускунчик", avatar: "nutcracker", displayAvatar: "💂", color: 0xdc2626,
+        waypoints: [{ x: -8, z: -34 }, { x: 8, z: -34 }, { x: 14, z: -46 }, { x: -14, z: -46 }]
+      },
+      {
+        name: "Дракоша Іній", avatar: "🐉", color: 0x10b981,
+        waypoints: [{ x: 62, z: -36 }, { x: 86, z: 12 }, { x: 52, z: 62 }, { x: 28, z: 46 }]
+      },
+      {
         name: "Олень Рудольф", avatar: "🦌", color: 0xef4444,
-        waypoints: [{ x: -12, z: -10 }, { x: 14, z: -10 }, { x: 28, z: 8 }, { x: -18, z: 24 }]
+        waypoints: [{ x: -18, z: -12 }, { x: 16, z: -12 }, { x: 30, z: 10 }, { x: -18, z: 26 }]
       },
       {
         name: "Пінгвін Поштар", avatar: "🐧", color: 0x06b6d4,
-        waypoints: [{ x: -45, z: 18 }, { x: -50, z: -15 }, { x: -24, z: -10 }, { x: -34, z: 42 }]
-      },
-      {
-        name: "Ведмедик Пекар", avatar: "🐻", color: 0xf59e0b,
-        waypoints: [{ x: -30, z: -2 }, { x: -48, z: -24 }, { x: -14, z: -26 }, { x: -22, z: 4 }]
-      },
-      {
-        name: "Лисичка Казкарка", avatar: "🦊", color: 0xf97316,
-        waypoints: [{ x: 12, z: -12 }, { x: 46, z: -18 }, { x: 48, z: 16 }, { x: 14, z: 36 }]
+        waypoints: [{ x: -45, z: 18 }, { x: -84, z: -16 }, { x: -78, z: 46 }, { x: -34, z: 48 }]
       },
       {
         name: "Сова Професор", avatar: "🦉", color: 0x8b5cf6,
-        waypoints: [{ x: 28, z: 0 }, { x: 46, z: -22 }, { x: 12, z: -28 }, { x: 24, z: 46 }]
-      },
-      {
-        name: "Котик Мурчик", avatar: "🐱", color: 0xec4899,
-        waypoints: [{ x: -8, z: -24 }, { x: 8, z: -24 }, { x: 24, z: 22 }, { x: -24, z: 36 }]
-      },
-      {
-        name: "Вовчик Мандрівник", avatar: "🐺", color: 0x6366f1,
-        waypoints: [{ x: -54, z: 38 }, { x: -20, z: 58 }, { x: 22, z: 58 }, { x: 54, z: 32 }]
-      },
-      {
-        name: "Єнот Бешкетник", avatar: "🦝", color: 0x14b8a6,
-        waypoints: [{ x: 52, z: 10 }, { x: 26, z: -42 }, { x: -28, z: -44 }, { x: -52, z: 2 }]
+        waypoints: [{ x: -24, z: 74 }, { x: 24, z: 76 }, { x: 68, z: 34 }, { x: -62, z: 68 }]
       }
     ];
 
@@ -1015,8 +1237,9 @@ class AdventScene3D {
 
       group.add(charModel);
 
-      // Cute floating badge above NPC
-      const badge = this.createNPCBadge(cfg.name, cfg.avatar);
+      // Cute floating badge above NPC (plain exact name when requested, e.g. "Віка Говорун")
+      const shownAvatar = cfg.plainLabel ? "" : (cfg.displayAvatar || cfg.avatar);
+      const badge = this.createNPCBadge(cfg.name, shownAvatar);
       badge.position.y = 3.6;
       group.add(badge);
 
@@ -1029,11 +1252,12 @@ class AdventScene3D {
       group.add(hitbox);
 
       const animParts = (charModel.userData && charModel.userData.animParts) ? charModel.userData.animParts : { legs: [], arms: [], tail: null };
+      const shownIcon = cfg.displayAvatar || cfg.avatar;
       group.userData = {
         playerId: `npc_${idx}`,
         playerType: 'npc',
         playerName: cfg.name,
-        playerAvatar: cfg.avatar,
+        playerAvatar: shownIcon,
         charRoot: charModel,
         animParts,
         emote: null,
@@ -1047,7 +1271,7 @@ class AdventScene3D {
       this.villageNPCs.push({
         id: `npc_${idx}`,
         name: cfg.name,
-        avatar: cfg.avatar,
+        avatar: shownIcon,
         group,
         animParts,
         waypoints: cfg.waypoints,
@@ -1065,20 +1289,21 @@ class AdventScene3D {
     canvas.height = 100;
     const ctx = canvas.getContext('2d');
 
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
     ctx.beginPath();
     ctx.roundRect(10, 14, 440, 72, 36);
     ctx.fill();
 
-    ctx.strokeStyle = 'rgba(253, 224, 71, 0.65)';
+    ctx.strokeStyle = 'rgba(253, 224, 71, 0.72)';
     ctx.lineWidth = 3;
     ctx.stroke();
 
     ctx.fillStyle = '#fef08a';
-    ctx.font = 'bold 30px "Montserrat", sans-serif';
+    ctx.font = 'bold 31px "Montserrat", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(`${avatar} ${name}`, 230, 52);
+    const text = avatar ? `${avatar} ${name}` : name;
+    ctx.fillText(text, 230, 52);
 
     const texture = new THREE.CanvasTexture(canvas);
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true }));
@@ -1528,10 +1753,10 @@ class AdventScene3D {
     if (this._camKeys.has('right'))   delta.addScaledVector(camRight, speed);
 
     if (delta.lengthSq() > 0) {
-      // Clamp within terrain bounds (radius ~110)
+      // Clamp within expanded terrain bounds (radius ~152)
       const newTarget = this.controls.target.clone().add(delta);
       const dist = Math.sqrt(newTarget.x * newTarget.x + newTarget.z * newTarget.z);
-      if (dist < 108) {
+      if (dist < 152) {
         this.controls.target.add(delta);
         this.camera.position.add(delta);
       }

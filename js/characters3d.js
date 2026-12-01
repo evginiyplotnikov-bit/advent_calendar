@@ -18,8 +18,30 @@ class Character3DFactory {
     };
 
     const key = (avatarKey || '🦊').toLowerCase();
+    let isCustomFullOutfit = false;
 
-    if (key.includes('🦊') || key.includes('fox') || key.includes('лис')) {
+    if (key.includes('vika') || key.includes('віка')) {
+      this.buildVika(root, animParts);
+      isCustomFullOutfit = true;
+    } else if (key.includes('🦫') || key.includes('capybara') || key.includes('капібара')) {
+      this.buildCapybara(root, animParts);
+      isCustomFullOutfit = (outfitKey === 'classic' && pantsKey === 'classic');
+    } else if (key.includes('🍪') || key.includes('gingerbread') || key.includes('пряник')) {
+      this.buildGingerbread(root, animParts);
+      isCustomFullOutfit = (outfitKey === 'classic' && pantsKey === 'classic');
+    } else if (key.includes('yeti') || key.includes('єті') || key.includes('☃️')) {
+      this.buildYeti(root, animParts);
+      isCustomFullOutfit = true;
+    } else if (key.includes('🤖') || key.includes('robot') || key.includes('робот')) {
+      this.buildRobot(root, animParts);
+      isCustomFullOutfit = true;
+    } else if (key.includes('nutcracker') || key.includes('лускунчик') || key.includes('💂')) {
+      this.buildNutcracker(root, animParts);
+      isCustomFullOutfit = true;
+    } else if (key.includes('🐉') || key.includes('dragon') || key.includes('дракон')) {
+      this.buildDragon(root, animParts);
+      isCustomFullOutfit = (outfitKey === 'classic' && pantsKey === 'classic');
+    } else if (key.includes('🦊') || key.includes('fox') || key.includes('лис')) {
       this.buildFox(root, animParts);
     } else if (key.includes('🐱') || key.includes('cat') || key.includes('кіт') || key.includes('кот')) {
       this.buildCat(root, animParts);
@@ -50,20 +72,22 @@ class Character3DFactory {
       this.buildFox(root, animParts);
     }
 
-    // Add arms according to chosen outfit (if character has standard arms)
-    if (animParts.arms.length === 0) {
-      this.addArms(root, animParts, customColor, outfitKey);
-    }
+    if (!isCustomFullOutfit) {
+      // Add arms according to chosen outfit (if character has standard arms)
+      if (animParts.arms.length === 0) {
+        this.addArms(root, animParts, customColor, outfitKey);
+      }
 
-    // Add chosen outfit (T-shirt, Sweater, Santa suit, Hoodie, Classic)
-    this.addOutfit(root, animParts, outfitKey, customColor);
+      // Add chosen outfit (T-shirt, Sweater, Santa suit, Hoodie, Classic)
+      this.addOutfit(root, animParts, outfitKey, customColor);
 
-    // Add chosen pants (Jeans, Sweatpants, Shorts, Santa pants, Classic)
-    this.addPants(root, animParts, pantsKey, customColor);
+      // Add chosen pants (Jeans, Sweatpants, Shorts, Santa pants, Classic)
+      this.addPants(root, animParts, pantsKey, customColor);
 
-    // Add chosen hat / accessory
-    if (hatKey && hatKey !== 'none') {
-      this.addHat(root, hatKey, customColor);
+      // Add chosen hat / accessory
+      if (hatKey && hatKey !== 'none') {
+        this.addHat(root, hatKey, customColor);
+      }
     }
 
     // Ground Shadow Disc
@@ -1439,6 +1463,667 @@ class Character3DFactory {
       root.add(legGroup);
       anim.legs.push(legGroup);
     });
+  }
+
+  // 14. 💖 VIKA HOVORUN (Точно по фото: довге пряме каштанове волосся з проділом, кремово-жовтий світшот із двома сріблястими сердечками-замочками, жовтий браслет, кавові джогери зі шнурком)
+  static buildVika(root, anim) {
+    const skinMat = new THREE.MeshStandardMaterial({ color: 0xf7cbb2, roughness: 0.62 });
+    const hairMat = new THREE.MeshStandardMaterial({ color: 0x4b3428, roughness: 0.52 });
+    const hairPartMat = new THREE.MeshStandardMaterial({ color: 0x8b6a58, roughness: 0.65 });
+    const creamShirtMat = new THREE.MeshStandardMaterial({ color: 0xf3e4a8, roughness: 0.72 });
+    const braceletMat = new THREE.MeshStandardMaterial({ color: 0xf7e798, roughness: 0.35 });
+    const pantsMat = new THREE.MeshStandardMaterial({ color: 0x765d54, roughness: 0.78 });
+    const cordMat = new THREE.MeshStandardMaterial({ color: 0xeadfcd, roughness: 0.6 });
+    const shoeMat = new THREE.MeshStandardMaterial({ color: 0xf5f1e8, roughness: 0.4 });
+    const brownEyeMat = new THREE.MeshStandardMaterial({ color: 0x2c1810, roughness: 0.15 });
+    const browMat = new THREE.MeshStandardMaterial({ color: 0x3b261c, roughness: 0.7 });
+    const whiteMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.2 });
+    const blushMat = new THREE.MeshStandardMaterial({ color: 0xf9a8b8, transparent: true, opacity: 0.48, roughness: 0.8 });
+    const lipMat = new THREE.MeshStandardMaterial({ color: 0xc97b7b, roughness: 0.45 });
+
+    // 1. Cream sweatshirt torso
+    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.44, 0.76, 18), creamShirtMat);
+    torso.position.y = 1.08;
+    torso.castShadow = true;
+    root.add(torso);
+    anim.body = torso;
+
+    // Ribbed crew neckline & hem
+    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.045, 8, 18), creamShirtMat);
+    collar.rotation.x = Math.PI / 2;
+    collar.position.y = 1.46;
+    root.add(collar);
+
+    const hem = new THREE.Mesh(new THREE.TorusGeometry(0.43, 0.04, 8, 20), creamShirtMat);
+    hem.rotation.x = Math.PI / 2;
+    hem.position.y = 0.71;
+    root.add(hem);
+
+    // Print on chest matching the photo: Two interlocking silver padlock hearts + fine caption underneath
+    const printCanvas = document.createElement('canvas');
+    printCanvas.width = 256;
+    printCanvas.height = 192;
+    const pctx = printCanvas.getContext('2d');
+    pctx.clearRect(0, 0, 256, 192);
+
+    const drawPadlockHeart = (cx, cy, tiltRad) => {
+      pctx.save();
+      pctx.translate(cx, cy);
+      pctx.rotate(tiltRad);
+      // Shackle loop at top
+      pctx.strokeStyle = '#374151';
+      pctx.lineWidth = 7;
+      pctx.beginPath();
+      pctx.arc(0, -24, 15, Math.PI, 0);
+      pctx.stroke();
+
+      // Metallic silver gradient heart body
+      const grad = pctx.createLinearGradient(-28, -22, 28, 30);
+      grad.addColorStop(0, '#f3f4f6');
+      grad.addColorStop(0.5, '#9ca3af');
+      grad.addColorStop(1, '#374151');
+      pctx.fillStyle = grad;
+      pctx.strokeStyle = '#1f2937';
+      pctx.lineWidth = 3;
+      pctx.beginPath();
+      pctx.moveTo(0, 26);
+      pctx.bezierCurveTo(-36, 4, -36, -24, -14, -24);
+      pctx.bezierCurveTo(-4, -24, 0, -14, 0, -14);
+      pctx.bezierCurveTo(0, -14, 4, -24, 14, -24);
+      pctx.bezierCurveTo(36, -24, 36, 4, 0, 26);
+      pctx.fill();
+      pctx.stroke();
+
+      // Gloss highlight
+      pctx.fillStyle = 'rgba(255,255,255,0.65)';
+      pctx.beginPath();
+      pctx.ellipse(-12, -10, 5, 9, -0.4, 0, Math.PI * 2);
+      pctx.fill();
+      pctx.restore();
+    };
+    drawPadlockHeart(102, 86, -0.18);
+    drawPadlockHeart(154, 92, 0.16);
+    pctx.fillStyle = '#4b5563';
+    pctx.fillRect(88, 134, 80, 3);
+    pctx.fillRect(98, 142, 60, 2);
+
+    const printTex = new THREE.CanvasTexture(printCanvas);
+    const chestPrint = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.46, 0.35),
+      new THREE.MeshBasicMaterial({ map: printTex, transparent: true })
+    );
+    chestPrint.position.set(0, 1.12, 0.445);
+    root.add(chestPrint);
+
+    // 2. Neck & Oval Face
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.15, 0.22, 12), skinMat);
+    neck.position.y = 1.54;
+    root.add(neck);
+
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.42, 20, 20), skinMat);
+    head.position.set(0, 1.92, 0.02);
+    head.scale.set(0.96, 1.06, 0.94);
+    head.castShadow = true;
+    root.add(head);
+    anim.head = head;
+
+    // Warm dark-brown eyes with soft eyebrows & gentle smile
+    [-0.145, 0.145].forEach((x, idx) => {
+      const sclera = new THREE.Mesh(new THREE.SphereGeometry(0.072, 12, 12), whiteMat);
+      sclera.position.set(x, 1.93, 0.365);
+      sclera.scale.set(1.1, 0.92, 0.5);
+      root.add(sclera);
+
+      const iris = new THREE.Mesh(new THREE.SphereGeometry(0.048, 12, 12), brownEyeMat);
+      iris.position.set(x, 1.93, 0.388);
+      root.add(iris);
+
+      const sparkle = new THREE.Mesh(new THREE.SphereGeometry(0.015, 6, 6), whiteMat);
+      sparkle.position.set(x + 0.015, 1.945, 0.425);
+      root.add(sparkle);
+
+      const brow = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.028, 0.03), browMat);
+      brow.position.set(x, 2.04, 0.375);
+      brow.rotation.z = idx === 0 ? 0.08 : -0.08;
+      root.add(brow);
+
+      const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.065, 10, 10), blushMat);
+      cheek.position.set(x * 1.45, 1.83, 0.34);
+      cheek.scale.set(1.1, 0.7, 0.4);
+      root.add(cheek);
+    });
+
+    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.042, 10, 10), skinMat);
+    nose.position.set(0, 1.86, 0.42);
+    nose.scale.set(0.9, 1.1, 1.0);
+    root.add(nose);
+
+    const smile = new THREE.Mesh(new THREE.TorusGeometry(0.095, 0.02, 8, 14, Math.PI * 0.82), lipMat);
+    smile.rotation.x = Math.PI;
+    smile.rotation.z = -0.09;
+    smile.position.set(0, 1.77, 0.39);
+    root.add(smile);
+
+    // 3. Long Straight Chestnut Hair with Center Part (leaving face open, falling straight past shoulders)
+    const hairCrown = new THREE.Mesh(new THREE.SphereGeometry(0.445, 20, 16, 0, Math.PI * 2, 0, Math.PI * 0.58), hairMat);
+    hairCrown.position.set(0, 1.96, -0.01);
+    hairCrown.rotation.x = -0.18;
+    root.add(hairCrown);
+
+    // Subtle center hair part
+    const partLine = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.03, 0.28), hairPartMat);
+    partLine.position.set(0, 2.38, 0.05);
+    root.add(partLine);
+
+    // Left & right long straight front locks framing face
+    [-0.35, 0.35].forEach((hx, idx) => {
+      const sideLock = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.08, 0.24), hairMat);
+      sideLock.position.set(hx, 1.72, 0.03);
+      sideLock.rotation.z = idx === 0 ? 0.06 : -0.06;
+      sideLock.castShadow = true;
+      root.add(sideLock);
+    });
+
+    // Long straight back hair curtain falling down shoulders
+    const backHair = new THREE.Mesh(new THREE.BoxGeometry(0.76, 1.24, 0.26), hairMat);
+    backHair.position.set(0, 1.62, -0.26);
+    backHair.castShadow = true;
+    root.add(backHair);
+
+    // 4. Cream Long Sleeves + Hands + Yellow Left Wrist Bracelet (as in photo)
+    [-0.48, 0.48].forEach((ax, idx) => {
+      const armGroup = new THREE.Group();
+      armGroup.position.set(ax, 1.38, 0);
+
+      const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.095, 0.52, 12), creamShirtMat);
+      sleeve.position.y = -0.25;
+      sleeve.castShadow = true;
+      armGroup.add(sleeve);
+
+      // Left arm (idx === 1) wears the yellow bracelet from the photo
+      if (idx === 1) {
+        const bracelet = new THREE.Mesh(new THREE.TorusGeometry(0.098, 0.022, 8, 16), braceletMat);
+        bracelet.rotation.x = Math.PI / 2;
+        bracelet.position.y = -0.49;
+        armGroup.add(bracelet);
+      }
+
+      const hand = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 10), skinMat);
+      hand.position.y = -0.56;
+      armGroup.add(hand);
+
+      armGroup.rotation.z = idx === 0 ? 0.25 : -0.25;
+      root.add(armGroup);
+      anim.arms.push(armGroup);
+    });
+
+    // 5. Taupe-Brown Sweatpants with Drawstring + Cream Sneakers
+    const waistBand = new THREE.Mesh(new THREE.CylinderGeometry(0.435, 0.44, 0.16, 16), pantsMat);
+    waistBand.position.y = 0.65;
+    root.add(waistBand);
+
+    [-0.04, 0.04].forEach(cx => {
+      const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.2, 6), cordMat);
+      cord.position.set(cx, 0.58, 0.44);
+      cord.rotation.z = cx < 0 ? 0.12 : -0.12;
+      root.add(cord);
+    });
+
+    [-0.21, 0.21].forEach(lx => {
+      const legGroup = new THREE.Group();
+      legGroup.position.set(lx, 0.58, 0);
+
+      const pantLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.15, 0.48, 12), pantsMat);
+      pantLeg.position.y = -0.24;
+      pantLeg.castShadow = true;
+      legGroup.add(pantLeg);
+
+      const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.13, 0.34), shoeMat);
+      shoe.position.set(0, -0.51, 0.05);
+      shoe.castShadow = true;
+      legGroup.add(shoe);
+
+      root.add(legGroup);
+      anim.legs.push(legGroup);
+    });
+  }
+
+  // 15. 🦫 WINTER CAPYBARA WITH YUZU MANDARIN ON HEAD
+  static buildCapybara(root, anim) {
+    const furMat = new THREE.MeshStandardMaterial({ color: 0xa47148, roughness: 0.85 });
+    const darkFurMat = new THREE.MeshStandardMaterial({ color: 0x5c3d28, roughness: 0.9 });
+    const scarfMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.7 });
+    const yuzuMat = new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xea580c, emissiveIntensity: 0.15, roughness: 0.45 });
+    const leafMat = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.6 });
+    const eyeMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.2 });
+
+    // Chunky cozy body
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.62, 16, 14), furMat);
+    body.position.y = 1.05;
+    body.scale.set(0.95, 1.05, 1.15);
+    body.castShadow = true;
+    root.add(body);
+    anim.body = body;
+
+    // Cozy knitted red scarf
+    const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.12, 8, 18), scarfMat);
+    scarf.rotation.x = Math.PI / 2;
+    scarf.position.y = 1.52;
+    root.add(scarf);
+
+    // Classic blocky-cute Capybara head & big snout
+    const headGroup = new THREE.Group();
+    headGroup.position.set(0, 1.92, 0.12);
+
+    const headBox = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.62, 0.88), furMat);
+    headBox.castShadow = true;
+    headGroup.add(headBox);
+
+    const nosePad = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.22, 0.12), darkFurMat);
+    nosePad.position.set(0, 0.04, 0.45);
+    headGroup.add(nosePad);
+
+    // Chill half-closed eyes
+    [-0.24, 0.24].forEach(ex => {
+      const eye = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.05, 0.06), eyeMat);
+      eye.position.set(ex, 0.12, 0.43);
+      headGroup.add(eye);
+    });
+
+    // Small rounded ears
+    [-0.34, 0.34].forEach(ex => {
+      const ear = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 10), darkFurMat);
+      ear.position.set(ex, 0.34, -0.18);
+      ear.scale.set(0.7, 1.0, 0.6);
+      headGroup.add(ear);
+    });
+
+    // Iconic Japanese winter Yuzu Mandarin balanced on head!
+    const yuzu = new THREE.Mesh(new THREE.SphereGeometry(0.22, 14, 14), yuzuMat);
+    yuzu.position.set(0, 0.48, 0.04);
+    yuzu.scale.set(1.1, 0.88, 1.1);
+    headGroup.add(yuzu);
+
+    const leaf = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.04, 0.08), leafMat);
+    leaf.position.set(0.08, 0.67, 0.04);
+    leaf.rotation.z = 0.4;
+    headGroup.add(leaf);
+
+    root.add(headGroup);
+    anim.head = headGroup;
+
+    this.addArms(root, anim, 0xa47148, 'sweater');
+    this.addPants(root, anim, 'classic', 0x5c3d28);
+  }
+
+  // 16. 🍪 GINGERBREAD ADVENTURER WITH ICING & CANDY BUTTONS
+  static buildGingerbread(root, anim) {
+    const cookieMat = new THREE.MeshStandardMaterial({ color: 0xb5651d, roughness: 0.78 });
+    const icingMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xe2e8f0, emissiveIntensity: 0.15, roughness: 0.35 });
+    const redMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.3 });
+    const mintMat = new THREE.MeshStandardMaterial({ color: 0x10b981, roughness: 0.3 });
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.3 });
+
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.48, 0.78, 14), cookieMat);
+    body.position.y = 1.05;
+    body.castShadow = true;
+    root.add(body);
+    anim.body = body;
+
+    // Icing bow tie & wavy chest trim
+    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.06, 8, 16), icingMat);
+    collar.rotation.x = Math.PI / 2;
+    collar.position.y = 1.46;
+    root.add(collar);
+
+    const bow = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.12, 0.08), redMat);
+    bow.position.set(0, 1.4, 0.48);
+    root.add(bow);
+
+    // Candy buttons down belly
+    [
+      { y: 1.2, mat: mintMat },
+      { y: 1.0, mat: redMat },
+      { y: 0.8, mat: goldMat }
+    ].forEach(b => {
+      const btn = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 10), b.mat);
+      btn.position.set(0, b.y, 0.48);
+      btn.scale.set(1, 1, 0.5);
+      root.add(btn);
+    });
+
+    // Round cookie head with frosting wave on top
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.48, 16, 16), cookieMat);
+    head.position.set(0, 1.88, 0);
+    head.scale.set(1.05, 0.96, 0.85);
+    head.castShadow = true;
+    root.add(head);
+    anim.head = head;
+
+    const headIcing = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.075, 8, 18), icingMat);
+    headIcing.rotation.x = Math.PI / 2;
+    headIcing.position.set(0, 2.24, 0);
+    root.add(headIcing);
+
+    this.addCuteEyes(root, 1.9, 0.37, 0.18);
+
+    // Gingerbread arms with icing cuffs
+    [-0.5, 0.5].forEach((ax, idx) => {
+      const armGroup = new THREE.Group();
+      armGroup.position.set(ax, 1.35, 0);
+      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.1, 0.52, 10), cookieMat);
+      arm.position.y = -0.25;
+      armGroup.add(arm);
+      const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.115, 0.035, 8, 12), icingMat);
+      cuff.rotation.x = Math.PI / 2;
+      cuff.position.y = -0.45;
+      armGroup.add(cuff);
+      const hand = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 10), cookieMat);
+      hand.position.y = -0.54;
+      armGroup.add(hand);
+      armGroup.rotation.z = idx === 0 ? 0.25 : -0.25;
+      root.add(armGroup);
+      anim.arms.push(armGroup);
+    });
+
+    [-0.22, 0.22].forEach(lx => {
+      const legGroup = new THREE.Group();
+      legGroup.position.set(lx, 0.62, 0);
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.14, 0.54, 10), cookieMat);
+      leg.position.y = -0.27;
+      legGroup.add(leg);
+      const legIcing = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.04, 8, 12), icingMat);
+      legIcing.rotation.x = Math.PI / 2;
+      legIcing.position.y = -0.44;
+      legGroup.add(legIcing);
+      root.add(legGroup);
+      anim.legs.push(legGroup);
+    });
+  }
+
+  // 17. ❄️ COZY BLUE-WHITE YETI WITH FAIRY LIGHTS
+  static buildYeti(root, anim) {
+    const furMat = new THREE.MeshStandardMaterial({ color: 0xe0f7fa, roughness: 0.88 });
+    const faceMat = new THREE.MeshStandardMaterial({ color: 0x93c5fd, roughness: 0.7 });
+    const hornMat = new THREE.MeshStandardMaterial({ color: 0xfde047, emissive: 0xf59e0b, emissiveIntensity: 0.35, roughness: 0.4 });
+    const starMat = new THREE.MeshStandardMaterial({ color: 0xffd700, emissive: 0xffaa00, emissiveIntensity: 1.4 });
+
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.66, 16, 16), furMat);
+    body.position.y = 1.15;
+    body.scale.set(1.05, 1.18, 0.98);
+    body.castShadow = true;
+    root.add(body);
+    anim.body = body;
+
+    // Colorful fairy lights wrapped across Yeti's belly!
+    const bulbCols = [0xef4444, 0xfacc15, 0x22d3ee, 0xe879f9, 0x4ade80];
+    for (let i = 0; i < 6; i++) {
+      const a = -0.9 + (i / 5) * 1.8;
+      const bulb = new THREE.Mesh(
+        new THREE.SphereGeometry(0.085, 8, 8),
+        new THREE.MeshStandardMaterial({ color: bulbCols[i % bulbCols.length], emissive: bulbCols[i % bulbCols.length], emissiveIntensity: 1.8 })
+      );
+      bulb.position.set(Math.sin(a) * 0.65, 1.35 - i * 0.1, Math.cos(a) * 0.63);
+      root.add(bulb);
+    }
+
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.54, 16, 16), furMat);
+    head.position.set(0, 1.98, 0);
+    head.castShadow = true;
+    root.add(head);
+    anim.head = head;
+
+    // Cute icy-blue face patch + tiny star stuck on head!
+    const facePlate = new THREE.Mesh(new THREE.SphereGeometry(0.38, 14, 14), faceMat);
+    facePlate.position.set(0, 1.96, 0.24);
+    facePlate.scale.set(1.0, 0.88, 0.72);
+    root.add(facePlate);
+
+    this.addCuteEyes(root, 2.02, 0.48, 0.18);
+
+    // Tiny golden horns & star on forehead
+    [-0.28, 0.28].forEach((hx, idx) => {
+      const horn = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.28, 10), hornMat);
+      horn.position.set(hx, 2.48, 0);
+      horn.rotation.z = idx === 0 ? 0.35 : -0.35;
+      root.add(horn);
+    });
+    const tinyStar = new THREE.Mesh(new THREE.OctahedronGeometry(0.14, 0), starMat);
+    tinyStar.position.set(0, 2.55, 0.12);
+    root.add(tinyStar);
+
+    // Big furry arms & feet
+    [-0.64, 0.64].forEach((ax, idx) => {
+      const armGroup = new THREE.Group();
+      armGroup.position.set(ax, 1.48, 0);
+      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.18, 0.6, 10), furMat);
+      arm.position.y = -0.28;
+      armGroup.add(arm);
+      const paw = new THREE.Mesh(new THREE.SphereGeometry(0.19, 10, 10), faceMat);
+      paw.position.y = -0.58;
+      armGroup.add(paw);
+      armGroup.rotation.z = idx === 0 ? 0.3 : -0.3;
+      root.add(armGroup);
+      anim.arms.push(armGroup);
+    });
+
+    [-0.26, 0.26].forEach(lx => {
+      const legGroup = new THREE.Group();
+      legGroup.position.set(lx, 0.56, 0);
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.22, 0.48, 10), furMat);
+      leg.position.y = -0.24;
+      legGroup.add(leg);
+      const foot = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 10), faceMat);
+      foot.position.set(0, -0.46, 0.08);
+      foot.scale.set(1, 0.6, 1.3);
+      legGroup.add(foot);
+      root.add(legGroup);
+      anim.legs.push(legGroup);
+    });
+  }
+
+  // 18. 🤖 HOLIDAY CYBER ROBOT PIXEL WITH LED FACE & ORNAMENT ANTENNA
+  static buildRobot(root, anim) {
+    const metalMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.65, roughness: 0.28 });
+    const accentMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, metalness: 0.5, roughness: 0.3 });
+    const screenMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.15 });
+    const ledCyanMat = new THREE.MeshStandardMaterial({ color: 0x22d3ee, emissive: 0x06b6d4, emissiveIntensity: 2.2 });
+    const ledPinkMat = new THREE.MeshStandardMaterial({ color: 0xf43f5e, emissive: 0xe11d48, emissiveIntensity: 1.9 });
+
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.78, 0.58), metalMat);
+    body.position.y = 1.06;
+    body.castShadow = true;
+    root.add(body);
+    anim.body = body;
+
+    // Glowing heart core on chest
+    const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.15, 0), ledPinkMat);
+    core.position.set(0, 1.1, 0.32);
+    root.add(core);
+
+    // Square rounded-look LED head
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.64, 0.68), metalMat);
+    head.position.set(0, 1.88, 0);
+    head.castShadow = true;
+    root.add(head);
+    anim.head = head;
+
+    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.42, 0.08), screenMat);
+    visor.position.set(0, 1.88, 0.34);
+    root.add(visor);
+
+    // Happy glowing LED eyes ^_^
+    [-0.16, 0.16].forEach(ex => {
+      const eye = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.025, 6, 12, Math.PI), ledCyanMat);
+      eye.position.set(ex, 1.9, 0.38);
+      root.add(eye);
+    });
+
+    // Ornament-bulb antenna on top
+    const antStem = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.32, 8), accentMat);
+    antStem.position.set(0, 2.34, 0);
+    root.add(antStem);
+    const antBulb = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 12), ledPinkMat);
+    antBulb.position.set(0, 2.54, 0);
+    root.add(antBulb);
+
+    // Articulated robot arms & boots
+    [-0.52, 0.52].forEach((ax, idx) => {
+      const armGroup = new THREE.Group();
+      armGroup.position.set(ax, 1.35, 0);
+      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.09, 0.5, 10), accentMat);
+      arm.position.y = -0.24;
+      armGroup.add(arm);
+      const claw = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 10), metalMat);
+      claw.position.y = -0.52;
+      armGroup.add(claw);
+      armGroup.rotation.z = idx === 0 ? 0.25 : -0.25;
+      root.add(armGroup);
+      anim.arms.push(armGroup);
+    });
+
+    [-0.22, 0.22].forEach(lx => {
+      const legGroup = new THREE.Group();
+      legGroup.position.set(lx, 0.65, 0);
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.48, 10), metalMat);
+      leg.position.y = -0.24;
+      legGroup.add(leg);
+      const boot = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.16, 0.34), accentMat);
+      boot.position.set(0, -0.5, 0.05);
+      legGroup.add(boot);
+      root.add(legGroup);
+      anim.legs.push(legGroup);
+    });
+  }
+
+  // 19. 💂 NUTCRACKER GUARD IN RED & GOLD UNIFORM
+  static buildNutcracker(root, anim) {
+    const redMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.55 });
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0xd97706, emissiveIntensity: 0.25, metalness: 0.8, roughness: 0.2 });
+    const skinMat = new THREE.MeshStandardMaterial({ color: 0xfdd5b1, roughness: 0.6 });
+    const darkMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.6 });
+    const bluePantsMat = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.7 });
+    const whiteMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 });
+
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.48, 0.8, 14), redMat);
+    body.position.y = 1.06;
+    body.castShadow = true;
+    root.add(body);
+    anim.body = body;
+
+    // Gold shoulder epaulets & chest straps
+    [-0.44, 0.44].forEach(ex => {
+      const ep = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 10), goldMat);
+      ep.position.set(ex, 1.44, 0);
+      ep.scale.set(1.2, 0.6, 1.0);
+      root.add(ep);
+    });
+    const belt = new THREE.Mesh(new THREE.TorusGeometry(0.47, 0.06, 8, 18), darkMat);
+    belt.rotation.x = Math.PI / 2;
+    belt.position.y = 0.85;
+    root.add(belt);
+    const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.14, 0.08), goldMat);
+    buckle.position.set(0, 0.85, 0.49);
+    root.add(buckle);
+
+    const head = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.58, 16), skinMat);
+    head.position.set(0, 1.78, 0);
+    head.castShadow = true;
+    root.add(head);
+    anim.head = head;
+
+    this.addCuteEyes(root, 1.84, 0.36, 0.15);
+
+    // Classic fluffy white mustache
+    [-0.12, 0.12].forEach((mx, idx) => {
+      const must = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.24, 8), whiteMat);
+      must.position.set(mx, 1.71, 0.4);
+      must.rotation.z = idx === 0 ? 1.2 : -1.2;
+      root.add(must);
+    });
+
+    // Tall black & gold shako hat
+    const shako = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.38, 0.62, 16), darkMat);
+    shako.position.set(0, 2.34, 0);
+    root.add(shako);
+    const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.11, 0), goldMat);
+    gem.position.set(0, 2.38, 0.41);
+    root.add(gem);
+
+    this.addArms(root, anim, 0xdc2626, 'classic');
+    [-0.22, 0.22].forEach(lx => {
+      const legGroup = new THREE.Group();
+      legGroup.position.set(lx, 0.65, 0);
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.14, 0.46, 10), bluePantsMat);
+      leg.position.y = -0.23;
+      legGroup.add(leg);
+      const boot = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.18, 0.34), darkMat);
+      boot.position.set(0, -0.5, 0.05);
+      legGroup.add(boot);
+      root.add(legGroup);
+      anim.legs.push(legGroup);
+    });
+  }
+
+  // 20. 🐉 WINTER EMERALD-FROST DRAGON WITH GOLDEN WINGS & HORNS
+  static buildDragon(root, anim) {
+    const scaleMat = new THREE.MeshStandardMaterial({ color: 0x10b981, roughness: 0.55 });
+    const bellyMat = new THREE.MeshStandardMaterial({ color: 0xa7f3d0, roughness: 0.65 });
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0xf59e0b, emissiveIntensity: 0.35, roughness: 0.3 });
+
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.56, 16, 16), scaleMat);
+    body.position.y = 1.06;
+    body.scale.set(0.95, 1.15, 1.0);
+    body.castShadow = true;
+    root.add(body);
+    anim.body = body;
+
+    const belly = new THREE.Mesh(new THREE.SphereGeometry(0.42, 14, 14), bellyMat);
+    belly.position.set(0, 1.04, 0.22);
+    root.add(belly);
+
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.48, 16, 16), scaleMat);
+    head.position.set(0, 1.88, 0.04);
+    head.castShadow = true;
+    root.add(head);
+    anim.head = head;
+
+    const snout = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.24, 0.34), bellyMat);
+    snout.position.set(0, 1.78, 0.44);
+    root.add(snout);
+
+    this.addCuteEyes(root, 1.94, 0.42, 0.2);
+
+    // Golden dragon horns
+    [-0.24, 0.24].forEach((hx, idx) => {
+      const horn = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.42, 8), goldMat);
+      horn.position.set(hx, 2.38, -0.06);
+      horn.rotation.z = idx === 0 ? 0.32 : -0.32;
+      horn.rotation.x = -0.2;
+      root.add(horn);
+    });
+
+    // Cute golden dragon wings on back
+    [-0.4, 0.4].forEach((wx, idx) => {
+      const wing = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.5, 0.06), goldMat);
+      wing.position.set(wx, 1.32, -0.45);
+      wing.rotation.y = idx === 0 ? 0.45 : -0.45;
+      wing.rotation.z = idx === 0 ? 0.25 : -0.25;
+      root.add(wing);
+    });
+
+    // Tail with spikes
+    const tailGroup = new THREE.Group();
+    tailGroup.position.set(0, 0.8, -0.45);
+    const tail = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.9, 8), scaleMat);
+    tail.rotation.x = -Math.PI / 2.3;
+    tail.position.z = -0.38;
+    tailGroup.add(tail);
+    root.add(tailGroup);
+    anim.tail = tailGroup;
+
+    this.addArms(root, anim, 0x10b981, 'tshirt');
+    this.addPants(root, anim, 'classic', 0x059669);
   }
 }
 
