@@ -43,6 +43,8 @@ class Character3DFactory {
       this.buildOwl(root, animParts);
     } else if (key.includes('🐺') || key.includes('wolf') || key.includes('вовк')) {
       this.buildWolf(root, animParts);
+    } else if (key.includes('🧒') || key.includes('👦') || key.includes('kyle') || key.includes('кайл')) {
+      this.buildKyle(root, animParts);
     } else {
       // Default to cute Fox
       this.buildFox(root, animParts);
@@ -209,6 +211,24 @@ class Character3DFactory {
         const hand = new THREE.Mesh(new THREE.SphereGeometry(0.10, 10, 10), skinMat);
         hand.position.y = -0.54;
         armGroup.add(hand);
+      } else if (outfitKey === 'parka') {
+        // Bright orange winter parka sleeve + signature lime-green mittens
+        const parkaMat = new THREE.MeshStandardMaterial({ color: 0xff5a1f, roughness: 0.65 });
+        const limeMittenMat = new THREE.MeshStandardMaterial({ color: 0x52c41a, roughness: 0.7 });
+
+        const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.125, 0.115, 0.50, 12), parkaMat);
+        arm.position.y = -0.23;
+        arm.castShadow = true;
+        armGroup.add(arm);
+
+        const mitten = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 12), limeMittenMat);
+        mitten.position.y = -0.53;
+        armGroup.add(mitten);
+
+        // Little round thumb on the inner side of the mitten
+        const thumb = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), limeMittenMat);
+        thumb.position.set(idx === 0 ? 0.08 : -0.08, -0.49, 0.08);
+        armGroup.add(thumb);
       } else {
         // Classic winter coat sleeve with fluffy trim & red mittens
         const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.1, 0.52, 12), outfitMat);
@@ -371,6 +391,48 @@ class Character3DFactory {
       hem.position.y = 0.77;
       root.add(hem);
 
+    } else if (outfitKey === 'parka') {
+      // Iconic Orange Winter Parka with Dark Green Collar, Zipper & Square V-Flap Pockets
+      const parkaMat = new THREE.MeshStandardMaterial({ color: 0xff5a1f, roughness: 0.65 });
+      const collarGreenMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.75 });
+      const blackLineMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.4 });
+
+      // 1. Orange Parka Body
+      const parkaBody = new THREE.Mesh(new THREE.CylinderGeometry(0.51, 0.54, 0.74, 16), parkaMat);
+      parkaBody.position.y = 1.07;
+      parkaBody.castShadow = true;
+      root.add(parkaBody);
+
+      // 2. Dark Green Collar Around Neck
+      const collar = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.065, 8, 20), collarGreenMat);
+      collar.rotation.x = Math.PI / 2;
+      collar.position.y = 1.46;
+      root.add(collar);
+
+      // 3. Center Black Zipper Line
+      const zipper = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.72, 0.04), blackLineMat);
+      zipper.position.set(0, 1.07, 0.52);
+      root.add(zipper);
+
+      // 4. Two Square Chest Pockets with Black Outline & V-Flap
+      [-0.21, 0.21].forEach(px => {
+        const pocketBg = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 0.03), blackLineMat);
+        pocketBg.position.set(px, 1.08, 0.505);
+        root.add(pocketBg);
+
+        const pocketFill = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 0.035), parkaMat);
+        pocketFill.position.set(px, 1.08, 0.51);
+        root.add(pocketFill);
+
+        // V-shaped pocket flap
+        [-1, 1].forEach(side => {
+          const flap = new THREE.Mesh(new THREE.BoxGeometry(0.125, 0.024, 0.042), blackLineMat);
+          flap.position.set(px + side * 0.042, 1.13, 0.518);
+          flap.rotation.z = side * 0.72;
+          root.add(flap);
+        });
+      });
+
     } else {
       // Classic Winter Coat
       const belt = new THREE.Mesh(new THREE.TorusGeometry(0.49, 0.055, 8, 20), beltMat);
@@ -507,6 +569,19 @@ class Character3DFactory {
           bootBuckle.position.set(0, -0.45, 0.22);
           legGroup.add(bootBuckle);
 
+        } else if (pantsKey === 'teal_pants') {
+          // Dark Teal / Forest Slate Winter Pants + Black Shoes
+          const tealMat = new THREE.MeshStandardMaterial({ color: 0x2f5353, roughness: 0.75 });
+          const pantLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.185, 0.175, 0.44, 10), tealMat);
+          pantLeg.position.y = -0.20;
+          pantLeg.castShadow = true;
+          legGroup.add(pantLeg);
+
+          const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.12, 0.34), darkMat);
+          shoe.position.set(0, -0.48, 0.06);
+          shoe.castShadow = true;
+          legGroup.add(shoe);
+
         } else {
           // Classic Winter Boots with Fur Trim
           const boot = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.16, 0.34), bootMat);
@@ -534,6 +609,12 @@ class Character3DFactory {
       root.add(band);
     } else if (pantsKey === 'shorts') {
       const band = new THREE.Mesh(new THREE.TorusGeometry(0.50, 0.04, 8, 20), shortsMat);
+      band.rotation.x = Math.PI / 2;
+      band.position.y = 0.68;
+      root.add(band);
+    } else if (pantsKey === 'teal_pants') {
+      const tealBandMat = new THREE.MeshStandardMaterial({ color: 0x2f5353, roughness: 0.75 });
+      const band = new THREE.Mesh(new THREE.TorusGeometry(0.52, 0.05, 8, 20), tealBandMat);
       band.rotation.x = Math.PI / 2;
       band.position.y = 0.68;
       root.add(band);
@@ -630,6 +711,36 @@ class Character3DFactory {
       const bell = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 10), bellMat);
       bell.position.set(0, 2.26, 0.36);
       root.add(bell);
+    } else if (hatKey === 'ushanka') {
+      // Bright Lime-Green Ushanka with Dark Green Front Flap & Side Earflaps (Kyle style)
+      const limeHatMat = new THREE.MeshStandardMaterial({ color: 0x52c41a, roughness: 0.78 });
+      const darkFlapMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.85 });
+
+      // Rounded boxy top crown
+      const crown = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.42, 0.84), limeHatMat);
+      crown.position.set(0, 2.28, -0.02);
+      crown.castShadow = true;
+      root.add(crown);
+
+      // Soft rounded dome inside to blend smoothly
+      const dome = new THREE.Mesh(new THREE.SphereGeometry(0.46, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), limeHatMat);
+      dome.position.set(0, 2.18, -0.02);
+      root.add(dome);
+
+      // Dark green front visor / forehead flap
+      const frontFlap = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.28, 0.14), darkFlapMat);
+      frontFlap.position.set(0, 2.16, 0.39);
+      root.add(frontFlap);
+
+      // Two drooping bright lime-green earflaps on left & right
+      [-0.51, 0.51].forEach(x => {
+        const earflap = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 12), limeHatMat);
+        earflap.position.set(x, 1.92, 0.02);
+        earflap.scale.set(0.55, 1.65, 0.85);
+        earflap.rotation.z = x > 0 ? 0.24 : -0.24;
+        earflap.castShadow = true;
+        root.add(earflap);
+      });
     }
   }
 
@@ -1267,6 +1378,63 @@ class Character3DFactory {
       const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.12, 0.55, 8), grayMat);
       leg.position.y = -0.27;
       legGroup.position.set(x, 0.55, 0);
+      legGroup.add(leg);
+      root.add(legGroup);
+      anim.legs.push(legGroup);
+    });
+  }
+
+  // 13. 🧒 KYLE / WINTER KID (Зимовий герой як на фото)
+  static buildKyle(root, anim) {
+    const skinMat = new THREE.MeshStandardMaterial({ color: 0xfdd5b1, roughness: 0.65 });
+    const orangeMat = new THREE.MeshStandardMaterial({ color: 0xff5a1f, roughness: 0.65 });
+    const tealMat = new THREE.MeshStandardMaterial({ color: 0x2f5353, roughness: 0.75 });
+    const whiteMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.2 });
+    const blackMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.3 });
+
+    // Torso base
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.47, 0.50, 0.78, 16), orangeMat);
+    body.position.y = 1.04;
+    body.castShadow = true;
+    root.add(body);
+    anim.body = body;
+
+    // Signature round peach head
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.50, 16, 16), skinMat);
+    head.position.set(0, 1.82, 0);
+    head.scale.set(1.06, 0.96, 1.0);
+    head.castShadow = true;
+    root.add(head);
+    anim.head = head;
+
+    // Signature large touching white oval eyes + crisp dot pupils
+    [-0.145, 0.145].forEach((x, idx) => {
+      const eyeWhite = new THREE.Mesh(new THREE.SphereGeometry(0.165, 14, 14), whiteMat);
+      eyeWhite.position.set(x, 1.86, 0.42);
+      eyeWhite.scale.set(0.92, 1.18, 0.55);
+      eyeWhite.rotation.z = idx === 0 ? -0.1 : 0.1;
+      root.add(eyeWhite);
+
+      const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.032, 8, 8), blackMat);
+      pupil.position.set(x * 0.72, 1.86, 0.515);
+      root.add(pupil);
+    });
+
+    // Minimal curved mouth expression
+    const mouth = new THREE.Mesh(
+      new THREE.TorusGeometry(0.09, 0.016, 6, 14, Math.PI * 0.7),
+      blackMat
+    );
+    mouth.position.set(0, 1.54, 0.465);
+    mouth.rotation.z = Math.PI * 0.15;
+    root.add(mouth);
+
+    // Legs (dark teal base for walking animation)
+    [-0.24, 0.24].forEach(x => {
+      const legGroup = new THREE.Group();
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.15, 0.52, 10), tealMat);
+      leg.position.y = -0.26;
+      legGroup.position.set(x, 0.52, 0);
       legGroup.add(leg);
       root.add(legGroup);
       anim.legs.push(legGroup);

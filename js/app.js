@@ -900,6 +900,28 @@ class AdventApp {
         document.querySelectorAll(".avatar-chip").forEach(c => c.classList.remove("active"));
         chip.classList.add("active");
         selectedAvatar = chip.getAttribute("data-avatar");
+
+        const defHat = chip.getAttribute("data-default-hat");
+        const defOutfit = chip.getAttribute("data-default-outfit");
+        const defPants = chip.getAttribute("data-default-pants");
+        if (defHat) {
+          selectedHat = defHat;
+          document.querySelectorAll(".hat-chip").forEach(c => {
+            c.classList.toggle("active", c.getAttribute("data-hat") === selectedHat);
+          });
+        }
+        if (defOutfit) {
+          selectedOutfit = defOutfit;
+          document.querySelectorAll(".outfit-chip").forEach(c => {
+            c.classList.toggle("active", c.getAttribute("data-outfit") === selectedOutfit);
+          });
+        }
+        if (defPants) {
+          selectedPants = defPants;
+          document.querySelectorAll(".pants-chip").forEach(c => {
+            c.classList.toggle("active", c.getAttribute("data-pants") === selectedPants);
+          });
+        }
       });
     });
 

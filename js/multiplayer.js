@@ -237,18 +237,20 @@ class ClassMultiplayer {
 
     group.add(charRoot);
 
-    // 2. Christmas scarf in the player's color
-    const scarfMat = new THREE.MeshStandardMaterial({
-      color: colorHex || 0xfbbf24,
-      roughness: 0.7
-    });
-    const scarf = new THREE.Mesh(
-      new THREE.TorusGeometry(0.42, 0.11, 8, 16),
-      scarfMat
-    );
-    scarf.rotation.x = Math.PI / 2;
-    scarf.position.y = 1.55;
-    group.add(scarf);
+    // 2. Christmas scarf in the player's color (skip when wearing parka so its green collar & zipper stay visible)
+    if (outfit !== 'parka') {
+      const scarfMat = new THREE.MeshStandardMaterial({
+        color: colorHex || 0xfbbf24,
+        roughness: 0.7
+      });
+      const scarf = new THREE.Mesh(
+        new THREE.TorusGeometry(0.42, 0.11, 8, 16),
+        scarfMat
+      );
+      scarf.rotation.x = Math.PI / 2;
+      scarf.position.y = 1.55;
+      group.add(scarf);
+    }
 
     // 3. Floating Name Tag Sprite (canvas billboard)
     const sprite = this.createNameSprite(name, avatar, 0);

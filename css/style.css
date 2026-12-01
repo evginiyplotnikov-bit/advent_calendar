@@ -832,7 +832,7 @@ input:checked + .slider:before {
 /* Avatar Selector Grid in Login Modal */
 .avatar-grid {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
+  grid-template-columns: repeat(auto-fill, minmax(56px, 1fr));
   gap: 8px;
   margin: 12px 0 16px;
 }
@@ -862,7 +862,7 @@ input:checked + .slider:before {
 
 .hat-grid {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
+  grid-template-columns: repeat(7, 1fr);
   gap: 8px;
   margin: 8px 0 12px;
 }
@@ -892,7 +892,7 @@ input:checked + .slider:before {
 .outfit-grid,
 .pants-grid {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(6, 1fr);
   gap: 8px;
   margin: 8px 0 12px;
 }
