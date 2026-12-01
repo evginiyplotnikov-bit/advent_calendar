@@ -492,7 +492,12 @@
           <div id="admin-view-subs" style="display: flex; flex-direction: column; gap: 12px;">
             <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
               <span id="admin-stats-text" style="font-size: 0.88rem; color: #34d399; font-weight: 700;">Очікують: 0</span>
-              <button id="admin-refresh-btn" class="btn-icon" style="padding: 6px 14px;">🔄 Оновити</button>
+              <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                <button id="admin-download-all-btn" class="btn-icon" style="padding: 6px 14px; display: none; background: rgba(59, 130, 246, 0.22); border-color: rgba(96, 165, 250, 0.5);" title="Завантажити всі доступні фото та відео на комп'ютер">
+                  💾 Зберегти всі медіа
+                </button>
+                <button id="admin-refresh-btn" class="btn-icon" style="padding: 6px 14px;">🔄 Оновити</button>
+              </div>
             </div>
             <div id="admin-submissions-list" class="admin-submissions-list"></div>
           </div>
@@ -554,6 +559,7 @@
 
   <!-- Full-size Screenshot & Video Lightbox -->
   <div id="image-lightbox" class="image-lightbox">
+    <button id="lightbox-download" class="lightbox-download" title="Зберегти файл на пристрій">💾 Зберегти</button>
     <button id="lightbox-close" class="lightbox-close" title="Закрити">&times;</button>
     <img id="lightbox-img" alt="Скріншот учня" style="display: none;" />
     <video id="lightbox-video" controls playsinline style="display: none; max-width: 90vw; max-height: 85vh; border-radius: 12px;"></video>

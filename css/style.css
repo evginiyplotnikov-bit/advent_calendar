@@ -1320,6 +1320,24 @@ input:checked + .slider:before {
   background: #0f172a;
 }
 
+.admin-sub-thumb-empty {
+  width: 92px;
+  height: 92px;
+  border-radius: 10px;
+  border: 1px dashed rgba(52, 211, 153, 0.35);
+  background: rgba(16, 185, 129, 0.08);
+  color: #6ee7b7;
+  font-size: 0.72rem;
+  font-weight: 600;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 6px;
+  flex-shrink: 0;
+}
+
 .admin-sub-info {
   flex: 1;
   min-width: 0;
@@ -1380,6 +1398,24 @@ input:checked + .slider:before {
   cursor: pointer;
 }
 
+.btn-admin-download {
+  padding: 7px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(96, 165, 250, 0.5);
+  background: rgba(59, 130, 246, 0.22);
+  color: #93c5fd;
+  font-weight: 700;
+  font-size: 0.82rem;
+  cursor: pointer;
+  transition: background 0.2s ease, transform 0.15s ease;
+}
+
+.btn-admin-download:hover {
+  background: rgba(59, 130, 246, 0.38);
+  color: #fff;
+  transform: translateY(-1px);
+}
+
 /* Fullscreen Image Lightbox */
 .image-lightbox {
   display: none;
@@ -1415,6 +1451,30 @@ input:checked + .slider:before {
   color: #fff;
   font-size: 1.8rem;
   cursor: pointer;
+}
+
+.lightbox-download {
+  position: fixed;
+  top: 16px;
+  right: 78px;
+  height: 44px;
+  padding: 0 18px;
+  border-radius: 22px;
+  border: 1px solid rgba(96, 165, 250, 0.6);
+  background: rgba(37, 99, 235, 0.85);
+  color: #fff;
+  font-weight: 700;
+  font-size: 0.92rem;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: background 0.2s ease, transform 0.15s ease;
+}
+
+.lightbox-download:hover {
+  background: rgba(59, 130, 246, 1);
+  transform: scale(1.04);
 }
 
 .active-tab {

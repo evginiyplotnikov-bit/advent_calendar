@@ -1262,6 +1262,26 @@ class AdventApp {
       refreshBtn.addEventListener("click", () => this.loadAdminSubmissions());
     }
 
+    // Download All Available Media button
+    const downloadAllBtn = document.getElementById("admin-download-all-btn");
+    if (downloadAllBtn) {
+      downloadAllBtn.addEventListener("click", () => {
+        const list = (this._adminSubmissions || []).filter(s => s.mediaData || s.imageData);
+        if (list.length === 0) {
+          this.showToast("Немає медіафайлів для збереження.");
+          return;
+        }
+        list.forEach((sub, idx) => {
+          const dataUrl = sub.mediaData || sub.imageData;
+          const mType = sub.mediaType || (dataUrl.startsWith("data:video/") ? "video" : "image");
+          setTimeout(() => {
+            this.downloadMediaDataUrl(dataUrl, sub.studentName, sub.day, mType);
+          }, idx * 280);
+        });
+        this.showToast(`💾 Завантаження ${list.length} файл(ів) розпочато!`);
+      });
+    }
+
     // Admin Tabs Switching
     const tabSubs = document.getElementById("admin-tab-subs");
     const tabTasks = document.getElementById("admin-tab-tasks");
@@ -1291,9 +1311,10 @@ class AdventApp {
       saveTaskBtn.addEventListener("click", () => this.saveEditedTask());
     }
 
-    // Lightbox close (supports both image and video)
+    // Lightbox close & download (supports both image and video)
     const lightbox = document.getElementById("image-lightbox");
     const lightboxClose = document.getElementById("lightbox-close");
+    const lightboxDownload = document.getElementById("lightbox-download");
     const closeLightbox = () => {
       if (lightbox) {
         lightbox.classList.remove("active");
@@ -1301,8 +1322,18 @@ class AdventApp {
         if (lbVid) { lbVid.pause(); lbVid.src = ""; lbVid.style.display = "none"; }
         const lbImg = document.getElementById("lightbox-img");
         if (lbImg) { lbImg.src = ""; lbImg.style.display = "none"; }
+        this._lightboxMedia = null;
       }
     };
+    if (lightboxDownload) {
+      lightboxDownload.addEventListener("click", (e) => {
+        e.stopPropagation();
+        if (this._lightboxMedia && this._lightboxMedia.dataUrl) {
+          const { dataUrl, studentName, day, mediaType } = this._lightboxMedia;
+          this.downloadMediaDataUrl(dataUrl, studentName, day, mediaType);
+        }
+      });
+    }
     if (lightboxClose) {
       lightboxClose.addEventListener("click", closeLightbox);
     }
@@ -1393,14 +1424,75 @@ class AdventApp {
       });
   }
 
+  downloadMediaDataUrl(dataUrl, studentName, day, mediaType) {
+    if (!dataUrl) {
+      this.showToast("❌ Медіафайл відсутній або вже видалено.");
+      return;
+    }
+
+    // Determine file extension from data URL MIME type
+    let ext = mediaType === "video" ? "mp4" : "png";
+    const mimeMatch = dataUrl.match(/^data:([^;]+);/);
+    if (mimeMatch && mimeMatch[1]) {
+      const subType = mimeMatch[1].split("/")[1] || "";
+      const map = { jpeg: "jpg", quicktime: "mov", "x-msvideo": "avi", "x-matroska": "mkv" };
+      const cleanSub = subType.split("+")[0].toLowerCase();
+      if (cleanSub) ext = map[cleanSub] || cleanSub;
+    }
+
+    const safeName = (studentName || "Учень")
+      .replace(/[\\/:*?"<>|]/g, "_")
+      .trim()
+      .replace(/\s+/g, "_");
+    const filename = `Звіт_День_${day}_${safeName}.${ext}`;
+
+    const triggerBlobDownload = (blob) => {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+      this.showToast(`💾 Збережено: ${filename}`);
+    };
+
+    fetch(dataUrl)
+      .then(res => res.blob())
+      .then(triggerBlobDownload)
+      .catch(() => {
+        // Fallback direct download if fetch(dataUrl) fails
+        const a = document.createElement("a");
+        a.href = dataUrl;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        this.showToast(`💾 Збережено: ${filename}`);
+      });
+  }
+
   renderAdminSubmissions(subs) {
+    this._adminSubmissions = subs || [];
     const list = document.getElementById("admin-submissions-list");
     const stats = document.getElementById("admin-stats-text");
+    const downloadAllBtn = document.getElementById("admin-download-all-btn");
     if (!list) return;
 
     const pendingCount = subs.filter(s => s.status === "pending").length;
+    const downloadableCount = subs.filter(s => s.mediaData || s.imageData).length;
+
     if (stats) {
       stats.textContent = `Очікують перевірки: ${pendingCount} | Всього: ${subs.length}`;
+    }
+    if (downloadAllBtn) {
+      if (downloadableCount > 0) {
+        downloadAllBtn.style.display = "inline-flex";
+        downloadAllBtn.textContent = `💾 Зберегти всі медіа (${downloadableCount})`;
+      } else {
+        downloadAllBtn.style.display = "none";
+      }
     }
 
     if (subs.length === 0) {
@@ -1434,11 +1526,17 @@ class AdventApp {
       const mediaLabel = subMediaType === 'video' ? '🎬 Відео' : '📸 Фото';
 
       let thumbHTML;
-      if (subMediaType === 'video' && subMediaData) {
+      if (!subMediaData) {
+        thumbHTML = `<div class="admin-sub-thumb-empty" title="Файл видалено після підтвердження для економії пам'яті">✅<br>Медіа<br>видалено</div>`;
+      } else if (subMediaType === 'video') {
         thumbHTML = `<video src="${subMediaData}" class="admin-sub-thumb" muted title="Натисни для перегляду"></video>`;
       } else {
         thumbHTML = `<img src="${subMediaData}" class="admin-sub-thumb" alt="Скріншот" title="Натисни для збільшення">`;
       }
+
+      const downloadBtnHTML = subMediaData
+        ? `<button class="btn-admin-download" data-id="${sub.id}" title="Завантажити на пристрій">💾 Зберегти ${subMediaType === 'video' ? 'відео' : 'фото'}</button>`
+        : '';
 
       card.innerHTML = `
         ${thumbHTML}
@@ -1453,6 +1551,7 @@ class AdventApp {
           ${commentHTML}
           <div style="font-size: 0.84rem; margin-top: 2px;">Статус: ${statusBadge}</div>
           <div class="admin-sub-actions">
+            ${downloadBtnHTML}
             ${sub.status !== 'approved' ? `<button class="btn-admin-approve" data-id="${sub.id}">✓ Схвалити та нагородити (+${sub.xp || 50} XP)</button>` : ''}
             ${sub.status !== 'rejected' ? `<button class="btn-admin-reject" data-id="${sub.id}">✕ Відхилити</button>` : ''}
           </div>
@@ -1461,12 +1560,19 @@ class AdventApp {
 
       // Click thumb -> lightbox (supports both image and video)
       const thumb = card.querySelector(".admin-sub-thumb");
-      if (thumb) {
+      if (thumb && subMediaData) {
         thumb.addEventListener("click", () => {
           const lb = document.getElementById("image-lightbox");
           const lbImg = document.getElementById("lightbox-img");
           const lbVid = document.getElementById("lightbox-video");
           if (!lb) return;
+
+          this._lightboxMedia = {
+            dataUrl: subMediaData,
+            studentName: sub.studentName,
+            day: sub.day,
+            mediaType: subMediaType
+          };
 
           if (subMediaType === 'video' && lbVid) {
             if (lbImg) { lbImg.src = ""; lbImg.style.display = "none"; }
@@ -1478,6 +1584,14 @@ class AdventApp {
             lbImg.style.display = "block";
           }
           lb.classList.add("active");
+        });
+      }
+
+      // Download single photo/video
+      const dlBtn = card.querySelector(".btn-admin-download");
+      if (dlBtn && subMediaData) {
+        dlBtn.addEventListener("click", () => {
+          this.downloadMediaDataUrl(subMediaData, sub.studentName, sub.day, subMediaType);
         });
       }
 
