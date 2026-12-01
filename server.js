@@ -144,7 +144,9 @@ function setupWebSocketServer(server) {
     const clientData = {
       id: clientId,
       socket,
-      name: 'Учень 6-Л',
+      joined: false,
+      lastSeen: Date.now(),
+      name: '',
       avatar: '⭐',
       color: '#3b82f6',
       x: 0,
@@ -156,6 +158,7 @@ function setupWebSocketServer(server) {
     let buffer = Buffer.alloc(0);
 
     socket.on('data', (chunk) => {
+      clientData.lastSeen = Date.now();
       buffer = Buffer.concat([buffer, chunk]);
 
       while (buffer.length >= 2) {
@@ -202,6 +205,8 @@ function setupWebSocketServer(server) {
         } else if (opcode === 0x9) {
           // Ping -> Pong
           sendFrame(socket, 0xa, payload);
+        } else if (opcode === 0xa) {
+          // Pong -> update lastSeen (already updated on data)
         } else if (opcode === 0x1) {
           // Text frame
           try {
@@ -217,7 +222,7 @@ function setupWebSocketServer(server) {
     socket.on('close', () => {
       const leftPlayer = clients.get(socket);
       clients.delete(socket);
-      if (leftPlayer) {
+      if (leftPlayer && leftPlayer.joined) {
         broadcast({
           type: 'player_left',
           id: leftPlayer.id,
@@ -228,9 +233,38 @@ function setupWebSocketServer(server) {
     });
 
     socket.on('error', () => {
+      const leftPlayer = clients.get(socket);
       clients.delete(socket);
+      if (leftPlayer && leftPlayer.joined) {
+        broadcast({
+          type: 'player_left',
+          id: leftPlayer.id,
+          name: leftPlayer.name
+        });
+        broadcastRoster();
+      }
     });
   });
+
+  // WebSocket heartbeat: prune dead/zombie mobile connections every 25s
+  const wsPingTimer = setInterval(() => {
+    const now = Date.now();
+    let pruned = false;
+    for (const [sock, c] of clients) {
+      if (sock.destroyed || !sock.writable || (now - (c.lastSeen || now) > 65000)) {
+        clients.delete(sock);
+        if (c.joined) {
+          broadcast({ type: 'player_left', id: c.id, name: c.name });
+          pruned = true;
+        }
+        try { sock.destroy(); } catch (e) {}
+      } else {
+        sendFrame(sock, 0x9, Buffer.from('ping'));
+      }
+    }
+    if (pruned) broadcastRoster();
+  }, 25000);
+  if (wsPingTimer.unref) wsPingTimer.unref();
 }
 
 function sendFrame(socket, opcode, payload) {
@@ -274,30 +308,40 @@ function broadcast(messageObj, excludeSocket = null) {
   }
 }
 
+function buildDeduplicatedRosterFor(selfClient) {
+  const roster = [];
+  const selfNameLow = selfClient && selfClient.name ? selfClient.name.trim().toLowerCase() : null;
+  const seenNames = new Set(selfNameLow ? [selfNameLow] : []);
+
+  // Iterate newest-first so if duplicates somehow existed, only newest stays
+  const allClients = Array.from(clients.values()).reverse();
+  for (const c of allClients) {
+    if (!c.joined || c.id === (selfClient && selfClient.id)) continue;
+    const nLow = (c.name || '').trim().toLowerCase();
+    if (!nLow || seenNames.has(nLow)) continue;
+    seenNames.add(nLow);
+    roster.push({
+      id: c.id,
+      name: c.name,
+      avatar: c.avatar,
+      color: c.color,
+      hat: c.hat || 'santa',
+      outfit: c.outfit || 'classic',
+      pants: c.pants || 'classic',
+      x: c.x,
+      z: c.z,
+      completedCount: c.completedCount
+    });
+  }
+  return roster;
+}
+
 function broadcastRoster() {
   // Send each client a roster that excludes themselves (by id AND name)
   for (const [sock, self] of clients) {
-    const roster = [];
-    const seenNames = new Set([self.name ? self.name.trim().toLowerCase() : null]);
-    for (const [, c] of clients) {
-      if (c.id === self.id) continue; // skip self
-      const nLow = (c.name || '').trim().toLowerCase();
-      if (!nLow || seenNames.has(nLow)) continue; // skip duplicates by name
-      seenNames.add(nLow);
-      roster.push({
-        id: c.id,
-        name: c.name,
-        avatar: c.avatar,
-        color: c.color,
-        hat: c.hat || 'santa',
-        outfit: c.outfit || 'classic',
-        pants: c.pants || 'classic',
-        x: c.x,
-        z: c.z,
-        completedCount: c.completedCount
-      });
-    }
-    sendFrame(sock, 0x1, JSON.stringify({ type: 'roster', players: roster }));
+    if (!self.joined) continue;
+    const roster = buildDeduplicatedRosterFor(self);
+    sendWS(self, { type: 'roster', players: roster });
   }
 }
 
@@ -305,63 +349,64 @@ function handleClientMessage(client, msg) {
   switch (msg.type) {
     case 'join':
       const newName = (msg.name || 'Учень 6-Л').trim().substring(0, 30);
+      const wasJoined = Boolean(client.joined);
 
       // Remove stale duplicate connections for the same student name
       for (const [oldSocket, oldClient] of clients) {
-        if (oldSocket !== client.socket && oldClient.name && oldClient.name.toLowerCase() === newName.toLowerCase()) {
+        if (oldSocket !== client.socket && oldClient.name && oldClient.name.trim().toLowerCase() === newName.toLowerCase()) {
           clients.delete(oldSocket);
-          broadcast({ type: 'player_left', id: oldClient.id });
+          if (oldClient.joined) {
+            broadcast({ type: 'player_left', id: oldClient.id, name: oldClient.name });
+          }
           try { oldSocket.destroy(); } catch (e) {}
         }
       }
 
+      client.joined = true;
       client.name = newName;
       client.avatar = msg.avatar || '⭐';
       client.color = msg.color || '#3b82f6';
       client.hat = msg.hat || 'santa';
       client.outfit = msg.outfit || 'classic';
       client.pants = msg.pants || 'classic';
-      client.x = typeof msg.x === 'number' ? msg.x : (Math.random() - 0.5) * 16;
-      client.z = typeof msg.z === 'number' ? msg.z : 12 + (Math.random() - 0.5) * 8;
+      if (typeof msg.x === 'number') {
+        client.x = msg.x;
+      } else if (!wasJoined) {
+        client.x = (Math.random() - 0.5) * 16;
+      }
+      if (typeof msg.z === 'number') {
+        client.z = msg.z;
+      } else if (!wasJoined) {
+        client.z = 12 + (Math.random() - 0.5) * 8;
+      }
       client.completedCount = msg.completedCount || 0;
 
-      // Welcome player with current list (exclude self) and latest tasks
+      // Welcome player with deduplicated current list (exclude self) and latest tasks
       sendWS(client, {
         type: 'welcome',
         yourId: client.id,
         serverKyivTime: getKyivRealTime(),
         tasks: loadTasks(),
-        players: Array.from(clients.values())
-          .filter(c => c.id !== client.id)
-          .map(c => ({
-            id: c.id,
-            name: c.name,
-            avatar: c.avatar,
-            color: c.color,
-            hat: c.hat || 'santa',
-            outfit: c.outfit || 'classic',
-            pants: c.pants || 'classic',
-            x: c.x,
-            z: c.z,
-            completedCount: c.completedCount
-          }))
+        players: buildDeduplicatedRosterFor(client)
       });
 
-      // Announce to others
+      const playerPayload = {
+        id: client.id,
+        name: client.name,
+        avatar: client.avatar,
+        color: client.color,
+        hat: client.hat || 'santa',
+        outfit: client.outfit || 'classic',
+        pants: client.pants || 'classic',
+        x: client.x,
+        z: client.z,
+        completedCount: client.completedCount
+      };
+
+      // Announce to others (only show join toast when newly joining, otherwise silent profile/outfit update)
       broadcast({
-        type: 'player_joined',
-        player: {
-          id: client.id,
-          name: client.name,
-          avatar: client.avatar,
-          color: client.color,
-          hat: client.hat || 'santa',
-          outfit: client.outfit || 'classic',
-          pants: client.pants || 'classic',
-          x: client.x,
-          z: client.z,
-          completedCount: client.completedCount
-        }
+        type: wasJoined ? 'player_updated' : 'player_joined',
+        player: playerPayload
       }, client.socket);
 
       broadcastRoster();

@@ -14,6 +14,7 @@ class ClassMultiplayer {
     this.remotePlayers = new Map(); // id -> { name, avatar, color, x, z, targetX, targetZ, mesh }
     this.simulationActive = false;
     this.simulatedTimer = null;
+    this.reconnectTimer = null;
 
     this.onRosterChange = null;
     this.onTaskCelebrate = null;
@@ -51,6 +52,14 @@ class ClassMultiplayer {
   }
 
   connectWebSocket() {
+    if (this.reconnectTimer) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
+    if (this.ws && (this.ws.readyState === WebSocket.OPEN || this.ws.readyState === WebSocket.CONNECTING)) {
+      return;
+    }
+
     // Determine ws URL
     const isHttps = window.location.protocol === 'https:';
     const wsProto = isHttps ? 'wss:' : 'ws:';
@@ -80,14 +89,16 @@ class ClassMultiplayer {
         this.stopSimulation();
         console.log('Connected to 6-Л Real-time Village Server!');
 
-        // Join room with student profile
+        // Join room with student profile (including full costume)
         this.send({
           type: 'join',
           name: this.profile.name,
           avatar: this.profile.avatar,
           color: this.profile.color || '#3b82f6',
           hat: this.profile.hat || 'santa',
-          completedCount: this.profile.completedDays.length
+          outfit: this.profile.outfit || 'classic',
+          pants: this.profile.pants || 'classic',
+          completedCount: (this.profile.completedDays || []).length
         });
       };
 
@@ -101,19 +112,23 @@ class ClassMultiplayer {
       };
 
       this.ws.onclose = () => {
+        clearTimeout(connTimeout);
         this.isConnected = false;
+        this.ws = null;
         if (!this.simulationActive) {
           this.startSimulation();
         }
-        // Try reconnect in 5 seconds
-        setTimeout(() => this.connectWebSocket(), 5000);
+        // Schedule single reconnect in 5 seconds
+        if (!this.reconnectTimer) {
+          this.reconnectTimer = setTimeout(() => {
+            this.reconnectTimer = null;
+            this.connectWebSocket();
+          }, 5000);
+        }
       };
 
       this.ws.onerror = () => {
         this.isConnected = false;
-        if (!this.simulationActive) {
-          this.startSimulation();
-        }
       };
     } catch (err) {
       this.startSimulation();
@@ -153,7 +168,8 @@ class ClassMultiplayer {
         if (Array.isArray(msg.tasks) && msg.tasks.length > 0 && this.onTasksUpdated) {
           this.onTasksUpdated(msg.tasks, true);
         }
-        // Load initial players
+        // Clear any stale remote players before loading authoritative list
+        this.clearAllRemotePlayers();
         if (msg.players) {
           msg.players.forEach(p => {
             if (p.id !== this.myId) {
@@ -166,11 +182,19 @@ class ClassMultiplayer {
 
       case 'player_joined':
         if (msg.player && msg.player.id !== this.myId) {
+          const alreadyExisted = this.hasPlayerByName(msg.player.name);
           this.addOrUpdateRemotePlayer(msg.player);
           this.notifyRoster();
-          if (this.onToast) {
+          if (!alreadyExisted && this.onToast) {
             this.onToast(`🎉 ${msg.player.name} (${msg.player.avatar}) приєднався(-лась) до містечка!`);
           }
+        }
+        break;
+
+      case 'player_updated':
+        if (msg.player && msg.player.id !== this.myId) {
+          this.addOrUpdateRemotePlayer(msg.player);
+          this.notifyRoster();
         }
         break;
 
@@ -190,7 +214,10 @@ class ClassMultiplayer {
         break;
 
       case 'roster':
-        // Update roster counts
+        // Reconcile 3D meshes with authoritative server roster (removes any ghost/stale clones)
+        if (Array.isArray(msg.players)) {
+          this.syncRemotePlayersWithRoster(msg.players);
+        }
         this.notifyRoster(msg.players);
         break;
 
@@ -333,7 +360,61 @@ class ClassMultiplayer {
     ctx.fillText(label, 256, 64);
   }
 
+  hasPlayerByName(name) {
+    const nLow = (name || '').trim().toLowerCase();
+    if (!nLow) return false;
+    for (const [, p] of this.remotePlayers) {
+      if ((p.name || '').trim().toLowerCase() === nLow) return true;
+    }
+    return false;
+  }
+
+  clearAllRemotePlayers() {
+    for (const [id] of this.remotePlayers) {
+      this.removeRemotePlayer(id);
+    }
+  }
+
+  syncRemotePlayersWithRoster(players) {
+    const validIds = new Set();
+    const myNameLow = (this.profile.name || '').trim().toLowerCase();
+
+    players.forEach(p => {
+      if (!p || !p.id) return;
+      if (this.myId && p.id === this.myId) return;
+      const nLow = (p.name || '').trim().toLowerCase();
+      if (!nLow || nLow === myNameLow) return;
+      validIds.add(p.id);
+      this.addOrUpdateRemotePlayer(p);
+    });
+
+    for (const [id] of this.remotePlayers) {
+      if (!validIds.has(id)) {
+        this.removeRemotePlayer(id);
+      }
+    }
+  }
+
   addOrUpdateRemotePlayer(p) {
+    if (!p || !p.id) return;
+    if (this.myId && p.id === this.myId) return;
+
+    const incomingNameLow = (p.name || '').trim().toLowerCase();
+    const myNameLow = (this.profile.name || '').trim().toLowerCase();
+    // Never spawn a remote clone of the local user
+    if (!String(p.id).startsWith('sim_') && incomingNameLow && incomingNameLow === myNameLow) {
+      return;
+    }
+
+    // Remove any existing remote player with the same name under an older socket ID
+    if (incomingNameLow) {
+      for (const [existingId, existingPlayer] of this.remotePlayers) {
+        if (existingId !== p.id && (existingPlayer.name || '').trim().toLowerCase() === incomingNameLow) {
+          this.removeRemotePlayer(existingId);
+        }
+      }
+    }
+
     // Parse color string to hex number
     let colorHex = 0x3b82f6;
     if (p.color && p.color.startsWith('#')) {
