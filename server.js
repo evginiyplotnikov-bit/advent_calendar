@@ -7,24 +7,11 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const db = require('./db');
 
 const PORT = process.env.PORT || 8080;
 const PUBLIC_DIR = __dirname;
-const DATA_FILE = path.join(__dirname, 'data', 'profiles.json');
-const SUBMISSIONS_FILE = path.join(__dirname, 'data', 'submissions.json');
-const TASKS_FILE = path.join(__dirname, 'data', 'tasks.json');
 const ADMIN_PIN = process.env.ADMIN_PIN || 'Za12031940eb251995';
-
-// Ensure data folder & files exist
-if (!fs.existsSync(path.dirname(DATA_FILE))) {
-  fs.mkdirSync(path.dirname(DATA_FILE), { recursive: true });
-}
-if (!fs.existsSync(DATA_FILE)) {
-  fs.writeFileSync(DATA_FILE, JSON.stringify({}, null, 2), 'utf-8');
-}
-if (!fs.existsSync(SUBMISSIONS_FILE)) {
-  fs.writeFileSync(SUBMISSIONS_FILE, JSON.stringify([], null, 2), 'utf-8');
-}
 
 // Kyiv Real-Time authoritative calendar date (immune to client clock changes)
 function getKyivRealTime() {
@@ -69,21 +56,12 @@ function getKyivRealTime() {
   };
 }
 
-function loadTasks() {
-  if (fs.existsSync(TASKS_FILE)) {
-    try {
-      const arr = JSON.parse(fs.readFileSync(TASKS_FILE, 'utf-8'));
-      if (Array.isArray(arr) && arr.length > 0) return arr;
-    } catch (e) {}
-  }
-  // Initialize from js/days-data.js if not yet saved
+function loadDefaultTasksFromJS() {
   try {
     const code = fs.readFileSync(path.join(__dirname, 'js', 'days-data.js'), 'utf-8');
     const match = code.match(/(?:const|let|var)\s+ADVENT_DAYS\s*=\s*(\[\s*[\s\S]*?\]);\s*\/\//);
     if (match) {
-      const days = eval(match[1]);
-      fs.writeFileSync(TASKS_FILE, JSON.stringify(days, null, 2), 'utf-8');
-      return days;
+      return eval(match[1]);
     }
   } catch (e) {
     console.error('Error loading default tasks:', e);
@@ -91,45 +69,28 @@ function loadTasks() {
   return [];
 }
 
+function loadTasks() {
+  return db.getTasks();
+}
+
 function saveTasks(tasks) {
-  try {
-    fs.writeFileSync(TASKS_FILE, JSON.stringify(tasks, null, 2), 'utf-8');
-  } catch (e) {
-    console.error('Error saving tasks:', e);
-  }
+  db.saveAllTasks(tasks);
 }
 
 function loadProfiles() {
-  try {
-    return JSON.parse(fs.readFileSync(DATA_FILE, 'utf-8'));
-  } catch (e) {
-    return {};
-  }
+  return db.getProfiles();
 }
 
-function saveProfiles(profiles) {
-  try {
-    fs.writeFileSync(DATA_FILE, JSON.stringify(profiles, null, 2), 'utf-8');
-  } catch (e) {
-    console.error('Error saving profiles:', e);
-  }
+function saveProfileItem(key, profile) {
+  db.upsertProfile(key, profile);
 }
 
 function loadSubmissions() {
-  try {
-    const arr = JSON.parse(fs.readFileSync(SUBMISSIONS_FILE, 'utf-8'));
-    return Array.isArray(arr) ? arr : [];
-  } catch (e) {
-    return [];
-  }
+  return db.getSubmissions();
 }
 
-function saveSubmissions(subs) {
-  try {
-    fs.writeFileSync(SUBMISSIONS_FILE, JSON.stringify(subs, null, 2), 'utf-8');
-  } catch (e) {
-    console.error('Error saving submissions:', e);
-  }
+function saveSubmissionItem(sub) {
+  db.upsertSubmission(sub);
 }
 
 // MIME Types
@@ -442,7 +403,12 @@ const server = http.createServer((req, res) => {
   // Health check for 24/7 uptime monitoring
   if (pathname === '/health') {
     res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ status: 'ok', online: clients.size, time: new Date().toISOString() }));
+    res.end(JSON.stringify({
+      status: 'ok',
+      storage: db.isMongoConnected() ? 'mongodb' : 'json',
+      online: clients.size,
+      time: new Date().toISOString()
+    }));
     return;
   }
 
@@ -479,7 +445,7 @@ const server = http.createServer((req, res) => {
               .filter(n => n >= 1 && n <= 31)
               .sort((a, b) => a - b);
 
-            profiles[existingKey] = {
+            const updatedProf = {
               name: rawName || existing.name,
               avatar: data.avatar || existing.avatar || '⭐',
               color: data.color || existing.color || '#3b82f6',
@@ -490,12 +456,12 @@ const server = http.createServer((req, res) => {
               xp: Math.max(Number(existing.xp) || 0, Number(data.xp) || 0),
               updatedAt: new Date().toISOString()
             };
-            saveProfiles(profiles);
+            saveProfileItem(existingKey, updatedProf);
             res.writeHead(200, {
               'Content-Type': 'application/json',
               'Cache-Control': 'no-store'
             });
-            res.end(JSON.stringify({ success: true, profile: profiles[existingKey] }));
+            res.end(JSON.stringify({ success: true, profile: updatedProf }));
           } else {
             res.writeHead(400, { 'Content-Type': 'application/json' });
             res.end(JSON.stringify({ success: false, error: 'Name required' }));
@@ -590,12 +556,7 @@ const server = http.createServer((req, res) => {
           rejectReason: ''
         };
 
-        if (existingIdx !== -1) {
-          subs[existingIdx] = submission;
-        } else {
-          subs.push(submission);
-        }
-        saveSubmissions(subs);
+        saveSubmissionItem(submission);
 
         // Notify connected clients (e.g. open Admin panel)
         broadcast({
@@ -702,7 +663,7 @@ const server = http.createServer((req, res) => {
           sub.imageData = null;
           sub.mediaData = null;
         }
-        saveSubmissions(subs);
+        saveSubmissionItem(sub);
 
         let updatedProfile = null;
         if (action === 'approve' && !wasApproved) {
@@ -720,8 +681,7 @@ const server = http.createServer((req, res) => {
             prof.xp = (prof.xp || 0) + (sub.xp || 50);
           }
           prof.updatedAt = new Date().toISOString();
-          profiles[key] = prof;
-          saveProfiles(profiles);
+          saveProfileItem(key, prof);
           updatedProfile = prof;
 
           // Update any online WebSocket client for this student
@@ -868,10 +828,13 @@ const server = http.createServer((req, res) => {
 
 setupWebSocketServer(server);
 
-server.listen(PORT, '0.0.0.0', () => {
-  console.log(`====================================================`);
-  console.log(`⭐ 6-Л «Майбутні зірочки» Адвент-Календар 2026 ⭐`);
-  console.log(`Сервер працює 24/7 на порті: ${PORT}`);
-  console.log(`Локальне посилання: http://localhost:${PORT}`);
-  console.log(`====================================================`);
+db.init(loadDefaultTasksFromJS).then(() => {
+  server.listen(PORT, '0.0.0.0', () => {
+    console.log(`====================================================`);
+    console.log(`⭐ 6-Л «Майбутні зірочки» Адвент-Календар 2026 ⭐`);
+    console.log(`Сервер працює 24/7 на порті: ${PORT}`);
+    console.log(`Сховище: ${db.isMongoConnected() ? 'MongoDB 🍃' : 'Локальні JSON-файли 💾'}`);
+    console.log(`Локальне посилання: http://localhost:${PORT}`);
+    console.log(`====================================================`);
+  });
 });

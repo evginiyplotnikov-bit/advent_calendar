@@ -15,13 +15,28 @@
 4. Оберіть ваш репозиторій.
 5. Налаштування:
    - **Environment**: `Node`
-   - **Build Command**: залиште порожнім
+   - **Build Command**: `npm install`
    - **Start Command**: `node server.js`
    - **Plan**: `Free`
 6. Натисніть **Create Web Service**.
 7. Через 1-2 хвилини ви отримаєте постійне посилання, наприклад:
    `https://advent-6l-stars.onrender.com`
    Це посилання працює **постійно 24/7**, має захищений протокол `https://` та `wss://`!
+
+### 🍃 Як підключити постійну базу даних MongoDB Atlas (безкоштовно)
+Щоб профілі учнів, виконані дні, XP, звіти та відредаговані завдання **ніколи не скидалися** при перезапуску або «засинанні» безкоштовного Render:
+1. Зареєструйтесь безкоштовно на [MongoDB Atlas](https://www.mongodb.com/cloud/atlas/register) та створіть безкоштовний кластер (**M0 Free**).
+2. У розділі **Database Access** створіть користувача бази даних (логін і пароль).
+3. У розділі **Network Access** натисніть **Add IP Address** ➔ **Allow Access from Anywhere** (`0.0.0.0/0`).
+4. Натисніть **Connect** ➔ **Drivers** та скопіюйте рядок підключення виду:
+   `mongodb+srv://user:password@cluster0.xxxxx.mongodb.net/?retryWrites=true&w=majority`
+5. У панелі **Render** відкрийте ваш сервіс ➔ **Environment** ➔ додайте змінну:
+   - **Key**: `MONGODB_URI`
+   - **Value**: вставте скопійований рядок підключення (замініть `<password>` на пароль користувача).
+6. Перезапустіть деплой. Перевірити підключення можна за адресою `/health` — у відповіді з'явиться `"storage": "mongodb"`.
+
+> [!NOTE]
+> Без змінної `MONGODB_URI` сервер автоматично працює на локальних JSON-файлах (`data/profiles.json`, `data/submissions.json`, `data/tasks.json`).
 
 > [!TIP]
 > Щоб безкоштовний сервер на Render ніколи не «засинав», можна додати посилання на сайт у безкоштовний сервіс моніторингу, наприклад [UptimeRobot.com](https://uptimerobot.com) (перевірка адреси `https://advent-6l-stars.onrender.com/health` кожні 5 хвилин). Тоді сайт працюватиме миттєво цілодобово!
