@@ -1237,7 +1237,8 @@ input:checked + .slider:before {
   padding: 8px;
 }
 
-.proof-preview-wrap img {
+.proof-preview-wrap img,
+.proof-preview-wrap video {
   max-width: 100%;
   max-height: 200px;
   border-radius: 8px;
@@ -1336,6 +1337,18 @@ input:checked + .slider:before {
 .admin-sub-meta {
   font-size: 0.8rem;
   color: var(--text-muted);
+}
+
+.admin-sub-comment {
+  margin-top: 4px;
+  padding: 6px 10px;
+  background: rgba(255, 255, 255, 0.08);
+  border-left: 3px solid #facc15;
+  border-radius: 6px;
+  font-size: 0.83rem;
+  color: #fef08a;
+  line-height: 1.35;
+  word-break: break-word;
 }
 
 .admin-sub-actions {

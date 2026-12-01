@@ -24,6 +24,7 @@ class AdventApp {
     this.multiplayer = null;
     this.activeDay = null;
     this.pendingProofDataUrl = null;
+    this.pendingProofType = null;
     this.mySubmissions = {};
     this.adminPin = sessionStorage.getItem("advent_admin_pin") || "";
     this.serverTimeBase = null;
@@ -289,7 +290,7 @@ class AdventApp {
           }
           this.showToast(`🏆 Адмін підтвердив День ${msg.day}! Нагорода +${msg.xp} XP видана!`);
         } else if (msg.status === "rejected") {
-          this.showToast(`❌ Скрін за День ${msg.day} відхилено: ${msg.rejectReason || "спробуй ще раз"}`);
+          this.showToast(`❌ Звіт за День ${msg.day} відхилено: ${msg.rejectReason || "спробуй ще раз"}`);
         }
 
         if (this.activeDay === msg.day && document.getElementById("day-modal").classList.contains("active")) {
@@ -303,7 +304,8 @@ class AdventApp {
           this.loadAdminSubmissions();
         }
         if (this.adminPin) {
-          this.showToast(`📸 Новий скрін від ${msg.studentName} (День ${msg.day})!`);
+          const icon = msg.mediaType === 'video' ? '🎬 Новий відео-звіт' : '📸 Новий звіт';
+          this.showToast(`${icon} від ${msg.studentName} (День ${msg.day})!`);
         }
       };
     } else {
@@ -569,16 +571,21 @@ class AdventApp {
 
       // Reset proof picker state
       this.pendingProofDataUrl = null;
+      this.pendingProofType = null;
       const proofInput = document.getElementById("modal-proof-input");
       const previewWrap = document.getElementById("proof-preview-wrap");
       const previewImg = document.getElementById("proof-preview-img");
+      const previewVideo = document.getElementById("proof-preview-video");
       const pickerArea = document.getElementById("proof-picker-area");
       const statusBanner = document.getElementById("proof-status-banner");
       const completeBtn = document.getElementById("modal-btn-complete");
+      const commentField = document.getElementById("modal-proof-comment");
 
       if (proofInput) proofInput.value = "";
       if (previewWrap) previewWrap.style.display = "none";
-      if (previewImg) previewImg.src = "";
+      if (previewImg) { previewImg.src = ""; previewImg.style.display = "none"; }
+      if (previewVideo) { previewVideo.src = ""; previewVideo.style.display = "none"; }
+      if (commentField) commentField.value = "";
 
       const sub = this.mySubmissions[day];
       completeBtn.classList.remove("is-done", "is-pending");
@@ -588,35 +595,38 @@ class AdventApp {
         if (statusBanner) {
           statusBanner.style.display = "block";
           statusBanner.className = "proof-status-banner approved";
-          statusBanner.textContent = "✅ Скрін підтверджено адміном! Нагороду (+XP) видано.";
+          statusBanner.textContent = "✅ Звіт підтверджено адміном! Нагороду (+XP) видано.";
         }
         completeBtn.disabled = true;
         completeBtn.classList.add("is-done");
         completeBtn.innerHTML = `<span>✓ Завдання виконано! Нагороду видано</span>`;
       } else if (sub && sub.status === "pending") {
         if (pickerArea) pickerArea.style.display = "flex";
+        if (commentField && sub.comment) commentField.value = sub.comment;
         if (statusBanner) {
           statusBanner.style.display = "block";
           statusBanner.className = "proof-status-banner pending";
-          statusBanner.textContent = "⏳ Скріншот надіслано! Очікує перевірки адміна для видачі нагороди.";
+          const commentNote = sub.comment ? ` (Твій коментар: "${sub.comment}")` : "";
+          statusBanner.textContent = `⏳ Звіт надіслано! Очікує перевірки адміна для видачі нагороди.${commentNote}`;
         }
         completeBtn.disabled = true;
         completeBtn.classList.add("is-pending");
         completeBtn.innerHTML = `<span>⏳ Очікує перевірки адміна...</span>`;
       } else if (sub && sub.status === "rejected") {
         if (pickerArea) pickerArea.style.display = "flex";
+        if (commentField && sub.comment) commentField.value = sub.comment;
         if (statusBanner) {
           statusBanner.style.display = "block";
           statusBanner.className = "proof-status-banner rejected";
-          statusBanner.textContent = `❌ Відхилено: ${sub.rejectReason || "Скрін не підійшов"}. Прикріпи новий скріншот!`;
+          statusBanner.textContent = `❌ Відхилено: ${sub.rejectReason || "Звіт не підійшов"}. Прикріпи новий файл!`;
         }
         completeBtn.disabled = true;
-        completeBtn.innerHTML = `<span>📸 Прикріпи новий скріншот!</span>`;
+        completeBtn.innerHTML = `<span>📸🎬 Прикріпи новий звіт!</span>`;
       } else {
         if (pickerArea) pickerArea.style.display = "flex";
         if (statusBanner) statusBanner.style.display = "none";
         completeBtn.disabled = true;
-        completeBtn.innerHTML = `<span>📸 Спочатку прикріпи скріншот!</span>`;
+        completeBtn.innerHTML = `<span>📸🎬 Спочатку прикріпи фото або відео!</span>`;
       }
     } else {
       unlockedContent.style.display = "none";
@@ -638,11 +648,11 @@ class AdventApp {
     document.querySelectorAll(".modal-backdrop").forEach(m => m.classList.remove("active"));
   }
 
-  // Submit screenshot proof for a day — no instant XP, waits for admin approval
+  // Submit screenshot/video proof with comment for a day — no instant XP, waits for admin approval
   markDayComplete(day) {
     if (!this.studentProfile.name) return;
     if (!this.pendingProofDataUrl) {
-      this.showToast("📸 Прикріпи скріншот, щоб надіслати завдання!");
+      this.showToast("📸🎬 Прикріпи фото або відео, щоб надіслати звіт!");
       return;
     }
 
@@ -652,15 +662,20 @@ class AdventApp {
     const completeBtn = document.getElementById("modal-btn-complete");
     if (completeBtn) {
       completeBtn.disabled = true;
-      completeBtn.innerHTML = `<span>⏳ Надсилаю скрін...</span>`;
+      completeBtn.innerHTML = `<span>⏳ Надсилаю звіт...</span>`;
     }
+
+    const commentField = document.getElementById("modal-proof-comment");
+    const comment = commentField ? (commentField.value || "").trim() : "";
 
     const payload = {
       studentName: this.studentProfile.name,
       avatar: this.studentProfile.avatar,
       day,
       xp: dayData.xp,
-      imageData: this.pendingProofDataUrl
+      mediaData: this.pendingProofDataUrl,
+      mediaType: this.pendingProofType || 'image',
+      comment
     };
 
     fetch("/api/submissions", {
@@ -677,16 +692,18 @@ class AdventApp {
             this.mySubmissions[day] = {
               day,
               status: "pending",
+              mediaType: this.pendingProofType || "image",
+              comment,
               rejectReason: ""
             };
-            this.showToast(`📸 Скрін за День ${day} надіслано адміну! Очікуй підтвердження.`);
+            this.showToast(`📸🎬 Звіт за День ${day} надіслано адміну! Очікуй підтвердження.`);
           }
           this.openDayModal(day);
         } else {
           this.showToast(`❌ Помилка: ${data.error || "Невідома помилка"}`);
           if (completeBtn) {
             completeBtn.disabled = false;
-            completeBtn.innerHTML = `<span>📸 Надіслати скрін ще раз</span>`;
+            completeBtn.innerHTML = `<span>📤 Надіслати звіт ще раз</span>`;
           }
         }
       })
@@ -695,7 +712,7 @@ class AdventApp {
         this.showToast("❌ Помилка мережі. Спробуй ще раз.");
         if (completeBtn) {
           completeBtn.disabled = false;
-          completeBtn.innerHTML = `<span>📸 Надіслати скрін ще раз</span>`;
+          completeBtn.innerHTML = `<span>📤 Надіслати звіт ще раз</span>`;
         }
       });
   }
@@ -917,21 +934,26 @@ class AdventApp {
       });
     }
 
-    // Proof Screenshot Upload
+    // Proof File Upload (Screenshot or Video)
     const proofInput = document.getElementById("modal-proof-input");
     if (proofInput) {
       proofInput.addEventListener("change", (e) => {
         const file = e.target.files && e.target.files[0];
         if (!file) return;
 
-        if (!file.type.startsWith("image/")) {
-          this.showToast("❌ Обери зображення (jpg, png, скрін)!");
+        const isImage = file.type.startsWith("image/");
+        const isVideo = file.type.startsWith("video/");
+
+        if (!isImage && !isVideo) {
+          this.showToast("❌ Обери зображення або відео (jpg, png, mp4, mov)!");
           proofInput.value = "";
           return;
         }
 
-        if (file.size > 2 * 1024 * 1024) {
-          this.showToast("📏 Файл завеликий! Макс 2 МБ.");
+        const maxSize = isVideo ? 25 * 1024 * 1024 : 5 * 1024 * 1024;
+        const maxLabel = isVideo ? "25 МБ" : "5 МБ";
+        if (file.size > maxSize) {
+          this.showToast(`📏 Файл завеликий! Макс ${maxLabel}.`);
           proofInput.value = "";
           return;
         }
@@ -939,16 +961,28 @@ class AdventApp {
         const reader = new FileReader();
         reader.onload = (ev) => {
           this.pendingProofDataUrl = ev.target.result;
+          this.pendingProofType = isVideo ? 'video' : 'image';
+
           const previewWrap = document.getElementById("proof-preview-wrap");
           const previewImg = document.getElementById("proof-preview-img");
+          const previewVideo = document.getElementById("proof-preview-video");
           if (previewWrap) previewWrap.style.display = "flex";
-          if (previewImg) previewImg.src = this.pendingProofDataUrl;
+
+          if (isImage) {
+            if (previewImg) { previewImg.src = this.pendingProofDataUrl; previewImg.style.display = "block"; }
+            if (previewVideo) { previewVideo.src = ""; previewVideo.style.display = "none"; }
+          } else {
+            if (previewVideo) { previewVideo.src = this.pendingProofDataUrl; previewVideo.style.display = "block"; }
+            if (previewImg) { previewImg.src = ""; previewImg.style.display = "none"; }
+          }
 
           const btn = document.getElementById("modal-btn-complete");
           if (btn) {
             btn.disabled = false;
             btn.classList.remove("is-done", "is-pending");
-            btn.innerHTML = `<span>📤 Надіслати скріншот адміну</span>`;
+            btn.innerHTML = isVideo
+              ? `<span>📤 Надіслати відео-звіт адміну</span>`
+              : `<span>📤 Надіслати фото-звіт адміну</span>`;
           }
         };
         reader.readAsDataURL(file);
@@ -960,14 +994,19 @@ class AdventApp {
     if (proofClearBtn) {
       proofClearBtn.addEventListener("click", () => {
         this.pendingProofDataUrl = null;
+        this.pendingProofType = null;
         const previewWrap = document.getElementById("proof-preview-wrap");
         if (previewWrap) previewWrap.style.display = "none";
+        const prevImg = document.getElementById("proof-preview-img");
+        const prevVid = document.getElementById("proof-preview-video");
+        if (prevImg) { prevImg.src = ""; prevImg.style.display = "none"; }
+        if (prevVid) { prevVid.src = ""; prevVid.style.display = "none"; }
         const inp = document.getElementById("modal-proof-input");
         if (inp) inp.value = "";
         const btn = document.getElementById("modal-btn-complete");
         if (btn) {
           btn.disabled = true;
-          btn.innerHTML = `<span>📸 Спочатку прикріпи скріншот!</span>`;
+          btn.innerHTML = `<span>📸🎬 Спочатку прикріпи фото або відео!</span>`;
         }
       });
     }
@@ -1252,17 +1291,24 @@ class AdventApp {
       saveTaskBtn.addEventListener("click", () => this.saveEditedTask());
     }
 
-    // Lightbox close
+    // Lightbox close (supports both image and video)
     const lightbox = document.getElementById("image-lightbox");
     const lightboxClose = document.getElementById("lightbox-close");
+    const closeLightbox = () => {
+      if (lightbox) {
+        lightbox.classList.remove("active");
+        const lbVid = document.getElementById("lightbox-video");
+        if (lbVid) { lbVid.pause(); lbVid.src = ""; lbVid.style.display = "none"; }
+        const lbImg = document.getElementById("lightbox-img");
+        if (lbImg) { lbImg.src = ""; lbImg.style.display = "none"; }
+      }
+    };
     if (lightboxClose) {
-      lightboxClose.addEventListener("click", () => {
-        if (lightbox) lightbox.classList.remove("active");
-      });
+      lightboxClose.addEventListener("click", closeLightbox);
     }
     if (lightbox) {
       lightbox.addEventListener("click", (e) => {
-        if (e.target === lightbox) lightbox.classList.remove("active");
+        if (e.target === lightbox) closeLightbox();
       });
     }
   }
@@ -1358,7 +1404,7 @@ class AdventApp {
     }
 
     if (subs.length === 0) {
-      list.innerHTML = `<div style="text-align: center; padding: 30px; color: var(--text-muted);">Поки що жоден учень не надіслав скріншотів завдань. ❄️</div>`;
+      list.innerHTML = `<div style="text-align: center; padding: 30px; color: var(--text-muted);">Поки що жоден учень не надіслав звітів. ❄️</div>`;
       return;
     }
 
@@ -1369,6 +1415,8 @@ class AdventApp {
 
       const dateStr = sub.submittedAt ? new Date(sub.submittedAt).toLocaleTimeString("uk-UA", { hour: "2-digit", minute: "2-digit", day: "numeric", month: "short" }) : "";
       const dayData = ADVENT_DAYS.find(d => d.day === sub.day) || {};
+      const subMediaType = sub.mediaType || (sub.imageData && sub.imageData.startsWith('data:video/') ? 'video' : 'image');
+      const subMediaData = sub.mediaData || sub.imageData || '';
 
       let statusBadge = "";
       if (sub.status === "approved") {
@@ -1379,16 +1427,30 @@ class AdventApp {
         statusBadge = `<span style="color: #fbbf24; font-weight: 700;">⏳ Очікує перевірки</span>`;
       }
 
+      const commentHTML = sub.comment
+        ? `<div class="admin-sub-comment">💬 "${sub.comment.replace(/</g, '&lt;').replace(/>/g, '&gt;')}"</div>`
+        : '';
+
+      const mediaLabel = subMediaType === 'video' ? '🎬 Відео' : '📸 Фото';
+
+      let thumbHTML;
+      if (subMediaType === 'video' && subMediaData) {
+        thumbHTML = `<video src="${subMediaData}" class="admin-sub-thumb" muted title="Натисни для перегляду"></video>`;
+      } else {
+        thumbHTML = `<img src="${subMediaData}" class="admin-sub-thumb" alt="Скріншот" title="Натисни для збільшення">`;
+      }
+
       card.innerHTML = `
-        <img src="${sub.imageData || ''}" class="admin-sub-thumb" alt="Скріншот" title="Натисни для збільшення">
+        ${thumbHTML}
         <div class="admin-sub-info">
           <div class="admin-sub-title">
             <span>${sub.avatar || '⭐'} <strong>${sub.studentName}</strong></span>
             <span style="color: #93c5fd; margin-left: 8px;">День ${sub.day}: "${dayData.title || ''}"</span>
           </div>
           <div class="admin-sub-meta">
-            <span>Надіслано: ${dateStr}</span> • <span>Нагорода: +${sub.xp || 50} XP</span>
+            <span>Надіслано: ${dateStr}</span> • <span>Тип: ${mediaLabel}</span> • <span>Нагорода: +${sub.xp || 50} XP</span>
           </div>
+          ${commentHTML}
           <div style="font-size: 0.84rem; margin-top: 2px;">Статус: ${statusBadge}</div>
           <div class="admin-sub-actions">
             ${sub.status !== 'approved' ? `<button class="btn-admin-approve" data-id="${sub.id}">✓ Схвалити та нагородити (+${sub.xp || 50} XP)</button>` : ''}
@@ -1397,16 +1459,25 @@ class AdventApp {
         </div>
       `;
 
-      // Click thumb -> lightbox
+      // Click thumb -> lightbox (supports both image and video)
       const thumb = card.querySelector(".admin-sub-thumb");
       if (thumb) {
         thumb.addEventListener("click", () => {
           const lb = document.getElementById("image-lightbox");
           const lbImg = document.getElementById("lightbox-img");
-          if (lb && lbImg) {
-            lbImg.src = sub.imageData || "";
-            lb.classList.add("active");
+          const lbVid = document.getElementById("lightbox-video");
+          if (!lb) return;
+
+          if (subMediaType === 'video' && lbVid) {
+            if (lbImg) { lbImg.src = ""; lbImg.style.display = "none"; }
+            lbVid.src = subMediaData;
+            lbVid.style.display = "block";
+          } else if (lbImg) {
+            if (lbVid) { lbVid.pause(); lbVid.src = ""; lbVid.style.display = "none"; }
+            lbImg.src = subMediaData;
+            lbImg.style.display = "block";
           }
+          lb.classList.add("active");
         });
       }
 
@@ -1420,7 +1491,7 @@ class AdventApp {
       const rejectBtn = card.querySelector(".btn-admin-reject");
       if (rejectBtn) {
         rejectBtn.addEventListener("click", () => {
-          const reason = prompt("Вкажіть причину відхилення для учня (або залиште стандартну):", "Скріншот не відповідає завданню");
+          const reason = prompt("Вкажіть причину відхилення для учня (або залиште стандартну):", "Звіт не відповідає завданню");
           if (reason !== null) {
             this.reviewSubmission(sub.id, "reject", reason);
           }

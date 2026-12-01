@@ -496,16 +496,17 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  // REST API: Student submits screenshot proof for a day
+  // REST API: Student submits screenshot or video proof with comment for a day
   if (pathname === '/api/submissions' && req.method === 'POST') {
     let body = '';
     let tooLarge = false;
     req.on('data', chunk => {
       body += chunk;
-      if (body.length > 2.5 * 1024 * 1024) {
+      // Allow up to 38 MB payload (covers 25 MB video base64 + JSON overhead)
+      if (body.length > 38 * 1024 * 1024) {
         tooLarge = true;
         res.writeHead(413, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ success: false, error: 'Файл занадто великий (макс 2 МБ)' }));
+        res.end(JSON.stringify({ success: false, error: 'Файл занадто великий (максимум 25 МБ)' }));
         req.destroy();
       }
     });
@@ -517,11 +518,15 @@ const server = http.createServer((req, res) => {
         const day = parseInt(data.day, 10);
         const xp = parseInt(data.xp, 10) || 50;
         const avatar = data.avatar || '⭐';
-        const imageData = data.imageData || '';
+        const mediaData = data.mediaData || data.imageData || '';
+        const mediaType = data.mediaType || (mediaData.startsWith('data:video/') ? 'video' : 'image');
+        const comment = (data.comment || '').trim().substring(0, 500);
 
-        if (!studentName || !day || day < 1 || day > 31 || !imageData.startsWith('data:image/')) {
+        const isValidMedia = mediaData.startsWith('data:image/') || mediaData.startsWith('data:video/');
+
+        if (!studentName || !day || day < 1 || day > 31 || !isValidMedia) {
           res.writeHead(400, { 'Content-Type': 'application/json' });
-          res.end(JSON.stringify({ success: false, error: 'Потрібне імʼя, день та скріншот зображення' }));
+          res.end(JSON.stringify({ success: false, error: 'Потрібне імʼя, день та файл звіту (фото або відео)' }));
           return;
         }
 
@@ -553,7 +558,10 @@ const server = http.createServer((req, res) => {
           avatar,
           day,
           xp,
-          imageData,
+          mediaType,
+          mediaData,
+          imageData: mediaData,
+          comment,
           status: 'pending',
           submittedAt: new Date().toISOString(),
           reviewedAt: null,
@@ -572,13 +580,15 @@ const server = http.createServer((req, res) => {
           type: 'new_submission',
           studentName,
           avatar,
-          day
+          day,
+          mediaType,
+          comment
         });
 
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({
           success: true,
-          submission: { ...submission, imageData: undefined }
+          submission: { ...submission, mediaData: undefined, imageData: undefined }
         }));
       } catch (err) {
         res.writeHead(400, { 'Content-Type': 'application/json' });
@@ -598,6 +608,8 @@ const server = http.createServer((req, res) => {
         id: s.id,
         day: s.day,
         status: s.status,
+        mediaType: s.mediaType || (s.imageData && s.imageData.startsWith('data:video/') ? 'video' : 'image'),
+        comment: s.comment || '',
         submittedAt: s.submittedAt,
         reviewedAt: s.reviewedAt,
         rejectReason: s.rejectReason || ''
@@ -664,8 +676,9 @@ const server = http.createServer((req, res) => {
         sub.reviewedAt = new Date().toISOString();
         sub.rejectReason = action === 'reject' ? (reason || 'Скрін не підійшов, спробуй ще раз') : '';
         if (action === 'approve') {
-          // DELETE SCREENSHOT TO SAVE DISK & MEMORY AFTER APPROVAL
+          // DELETE SCREENSHOT/VIDEO TO SAVE DISK & MEMORY AFTER APPROVAL
           sub.imageData = null;
+          sub.mediaData = null;
         }
         saveSubmissions(subs);
 
@@ -720,7 +733,7 @@ const server = http.createServer((req, res) => {
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({
           success: true,
-          submission: { ...sub, imageData: undefined },
+          submission: { ...sub, mediaData: undefined, imageData: undefined },
           profile: updatedProfile
         }));
       } catch (err) {
