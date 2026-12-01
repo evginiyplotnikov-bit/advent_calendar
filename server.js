@@ -79,7 +79,7 @@ function loadTasks() {
   // Initialize from js/days-data.js if not yet saved
   try {
     const code = fs.readFileSync(path.join(__dirname, 'js', 'days-data.js'), 'utf-8');
-    const match = code.match(/const\s+ADVENT_DAYS\s*=\s*(\[\s*[\s\S]*?\]);\s*\/\//);
+    const match = code.match(/(?:const|let|var)\s+ADVENT_DAYS\s*=\s*(\[\s*[\s\S]*?\]);\s*\/\//);
     if (match) {
       const days = eval(match[1]);
       fs.writeFileSync(TASKS_FILE, JSON.stringify(days, null, 2), 'utf-8');
@@ -755,7 +755,10 @@ const server = http.createServer((req, res) => {
   if (pathname === '/api/tasks') {
     if (req.method === 'GET') {
       const tasks = loadTasks();
-      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.writeHead(200, {
+        'Content-Type': 'application/json',
+        'Cache-Control': 'no-store'
+      });
       res.end(JSON.stringify({ success: true, tasks }));
       return;
     }

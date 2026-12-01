@@ -74,6 +74,7 @@ class AdventApp {
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "visible") {
         this.flushPendingSync();
+        this.fetchTasks();
       }
     });
 
@@ -125,17 +126,36 @@ class AdventApp {
   }
 
   fetchTasks() {
-    fetch('/api/tasks')
+    fetch('/api/tasks', { cache: 'no-store' })
       .then(r => r.json())
       .then(data => {
         if (data.success && Array.isArray(data.tasks) && data.tasks.length > 0) {
-          window.ADVENT_DAYS = data.tasks;
-          this.build2DGrid();
-          this.updateAllDaysStatus();
+          this.applyUpdatedTasks(data.tasks);
           this.initTaskEditor();
         }
       })
       .catch(() => {});
+  }
+
+  applyUpdatedTasks(tasks) {
+    if (!Array.isArray(tasks) || tasks.length === 0) return;
+    window.ADVENT_DAYS = tasks;
+    this.build2DGrid();
+    this.updateAllDaysStatus();
+
+    const select = document.getElementById("admin-task-day-select");
+    if (select && select.options.length > 0) {
+      Array.from(select.options).forEach(opt => {
+        const dNum = parseInt(opt.value, 10);
+        const found = tasks.find(item => item.day === dNum);
+        if (found) opt.textContent = `День ${dNum}: ${found.title}`;
+      });
+    }
+
+    const dayModal = document.getElementById("day-modal");
+    if (dayModal && dayModal.classList.contains("active") && this.activeDay) {
+      this.openDayModal(this.activeDay);
+    }
   }
 
   checkStudentProfile() {
@@ -250,9 +270,7 @@ class AdventApp {
 
       this.multiplayer.onTasksUpdated = (tasks) => {
         if (Array.isArray(tasks) && tasks.length > 0) {
-          window.ADVENT_DAYS = tasks;
-          this.build2DGrid();
-          this.updateAllDaysStatus();
+          this.applyUpdatedTasks(tasks);
           this.initTaskEditor();
           this.showToast("✨ Завдання оновлено вчителем!");
         }
@@ -459,7 +477,7 @@ class AdventApp {
     if (!container) return;
     container.innerHTML = "";
 
-    ADVENT_DAYS.forEach(d => {
+    (window.ADVENT_DAYS || []).forEach(d => {
       const card = document.createElement("div");
       card.className = "day-card";
       card.id = `grid-card-${d.day}`;
@@ -542,7 +560,7 @@ class AdventApp {
 
   openDayModal(day) {
     this.activeDay = day;
-    const dayData = ADVENT_DAYS.find(d => d.day === day);
+    const dayData = (window.ADVENT_DAYS || []).find(d => d.day === day);
     if (!dayData) return;
 
     const modal = document.getElementById("day-modal");
@@ -656,7 +674,7 @@ class AdventApp {
       return;
     }
 
-    const dayData = ADVENT_DAYS.find(d => d.day === day);
+    const dayData = (window.ADVENT_DAYS || []).find(d => d.day === day);
     if (!dayData) return;
 
     const completeBtn = document.getElementById("modal-btn-complete");
@@ -1019,7 +1037,7 @@ class AdventApp {
     if (shareBtn) {
       shareBtn.addEventListener("click", () => {
         if (!this.activeDay) return;
-        const d = ADVENT_DAYS.find(item => item.day === this.activeDay);
+        const d = (window.ADVENT_DAYS || []).find(item => item.day === this.activeDay);
         if (!d) return;
         const text = `🎄 6-Л «Майбутні зірочки» | День ${d.day}: "${d.title}"!\nЗавдання: ${d.task}\nВиконуй разом з нами! ❄️`;
         if (navigator.clipboard) {
@@ -1506,7 +1524,7 @@ class AdventApp {
       card.className = `admin-sub-card status-${sub.status}`;
 
       const dateStr = sub.submittedAt ? new Date(sub.submittedAt).toLocaleTimeString("uk-UA", { hour: "2-digit", minute: "2-digit", day: "numeric", month: "short" }) : "";
-      const dayData = ADVENT_DAYS.find(d => d.day === sub.day) || {};
+      const dayData = (window.ADVENT_DAYS || []).find(d => d.day === sub.day) || {};
       const subMediaType = sub.mediaType || (sub.imageData && sub.imageData.startsWith('data:video/') ? 'video' : 'image');
       const subMediaData = sub.mediaData || sub.imageData || '';
 
@@ -1731,12 +1749,7 @@ class AdventApp {
           saveBtn.innerHTML = `<span>💾 Зберегти зміни завдання</span>`;
         }
         if (data.success) {
-          window.ADVENT_DAYS = data.tasks;
-          this.build2DGrid();
-          this.updateAllDaysStatus();
-          if (select && select.selectedOptions && select.selectedOptions[0]) {
-            select.selectedOptions[0].textContent = `День ${day}: ${task.title}`;
-          }
+          this.applyUpdatedTasks(data.tasks);
           const statusSpan = document.getElementById("admin-task-save-status");
           if (statusSpan) {
             statusSpan.style.display = "inline";

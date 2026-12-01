@@ -4,7 +4,7 @@
  * Language: Ukrainian
  */
 
-const ADVENT_DAYS = [
+var ADVENT_DAYS = [
   {
     day: 1,
     title: "Вмикаємо режим 'Зима' ❄️",
