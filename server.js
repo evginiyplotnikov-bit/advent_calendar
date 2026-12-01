@@ -442,7 +442,10 @@ function handleClientMessage(client, msg) {
 
     case 'player_interact': {
       if (!client.joined) return;
-      const allowedActions = new Set(['wave', 'dance', 'highfive', 'snowball', 'cheer']);
+      const allowedActions = new Set([
+        'wave', 'dance', 'highfive', 'snowball', 'cheer',
+        'slap', 'kick', 'hug', 'gift', 'freeze'
+      ]);
       const action = allowedActions.has(msg.action) ? msg.action : 'wave';
       const targetId = typeof msg.targetId === 'string' ? msg.targetId.slice(0, 64) : '';
       const targetClient = Array.from(clients.values()).find(c => c.joined && c.id === targetId);

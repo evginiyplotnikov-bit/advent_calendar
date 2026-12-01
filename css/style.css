@@ -1895,9 +1895,9 @@ input:checked + .slider:before {
 .player-action-menu {
   position: fixed;
   z-index: 60;
-  min-width: 240px;
-  max-width: 280px;
-  background: rgba(15, 23, 42, 0.92);
+  min-width: 265px;
+  max-width: 310px;
+  background: rgba(15, 23, 42, 0.93);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   border: 1px solid rgba(255, 215, 0, 0.45);
@@ -1971,6 +1971,23 @@ input:checked + .slider:before {
 
 .pam-btn:active {
   transform: scale(0.96);
+}
+
+.pam-btn-fun {
+  background: rgba(245, 158, 11, 0.14);
+  border-color: rgba(251, 191, 36, 0.35);
+}
+
+.pam-btn-fun:hover {
+  background: rgba(239, 68, 68, 0.35);
+  border-color: rgba(248, 113, 113, 0.65);
+}
+
+.pam-btn-wide {
+  grid-column: span 2;
+  justify-content: center;
+  background: rgba(16, 185, 129, 0.14);
+  border-color: rgba(52, 211, 153, 0.35);
 }
 
 @media (max-width: 600px) {

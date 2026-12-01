@@ -597,7 +597,28 @@ class ClassMultiplayer {
     }
   }
 
-  triggerEmote(mesh, action, bubbleText = null) {
+  _cleanupEmoteExtras(mesh) {
+    if (!mesh || !mesh.userData) return;
+    if (mesh.userData.freezeCube) {
+      const fc = mesh.userData.freezeCube;
+      mesh.remove(fc);
+      fc.geometry.dispose();
+      fc.material.dispose();
+      mesh.userData.freezeCube = null;
+    }
+    if (mesh.userData.danceRing) {
+      const dr = mesh.userData.danceRing;
+      mesh.remove(dr);
+      dr.geometry.dispose();
+      dr.material.dispose();
+      mesh.userData.danceRing = null;
+    }
+    if (mesh.userData.charRoot) {
+      mesh.userData.charRoot.position.x = 0;
+    }
+  }
+
+  triggerEmote(mesh, action, bubbleText = null, extra = {}) {
     if (!mesh || !mesh.userData) return;
     const durations = {
       wave: 2300,
@@ -605,7 +626,15 @@ class ClassMultiplayer {
       highfive: 1800,
       snowball_throw: 950,
       snowball_hit: 1650,
-      cheer: 2600
+      cheer: 2600,
+      slap_attacker: 720,
+      slap_hit: 1700,
+      kick_attacker: 850,
+      kick_fly: 1200,
+      hug: 2400,
+      freeze: 2800,
+      gift_throw: 900,
+      gift_open: 2100
     };
     const defaultLabels = {
       wave: '👋 Привіт!',
@@ -613,11 +642,20 @@ class ClassMultiplayer {
       highfive: '🙌 Пʼять!',
       snowball_throw: '❄️ Сніжка!',
       snowball_hit: '❄️ Бах!',
-      cheer: '🎉 Ура!'
+      cheer: '🎆 Ура!',
+      slap_attacker: '🖐️ Шльоп!',
+      slap_hit: '😵 Ой, ляпас!',
+      kick_attacker: '🦵 БАМ!',
+      kick_fly: '💨 Улітаю!',
+      hug: '🤗 Обіймашки!',
+      freeze: '🥶 Замерз!',
+      gift_throw: '🎁 Лови!',
+      gift_open: '🎁 Сюрприз!'
     };
     const duration = durations[action] || 2200;
     const label = bubbleText || defaultLabels[action];
 
+    this._cleanupEmoteExtras(mesh);
     this._clearEmoteSprite(mesh);
     if (label) {
       const sp = this._createEmoteBubbleSprite(label);
@@ -625,11 +663,39 @@ class ClassMultiplayer {
       mesh.userData.emoteSprite = sp;
     }
 
+    if (action === 'freeze') {
+      const cube = new THREE.Mesh(
+        new THREE.BoxGeometry(1.75, 2.55, 1.75),
+        new THREE.MeshStandardMaterial({
+          color: 0x7dd3fc,
+          emissive: 0x0284c7,
+          emissiveIntensity: 0.35,
+          transparent: true,
+          opacity: 0.48,
+          roughness: 0.1
+        })
+      );
+      cube.position.y = 1.28;
+      mesh.add(cube);
+      mesh.userData.freezeCube = cube;
+    } else if (action === 'dance') {
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(0.95, 1.35, 28),
+        new THREE.MeshBasicMaterial({ color: 0xf472b6, side: THREE.DoubleSide, transparent: true, opacity: 0.78 })
+      );
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.y = 0.06;
+      mesh.add(ring);
+      mesh.userData.danceRing = ring;
+    }
+
     mesh.userData.emote = {
       type: action,
       startedAt: performance.now(),
       duration,
-      baseRotY: mesh.rotation.y
+      baseRotY: mesh.rotation.y,
+      landed: false,
+      ...extra
     };
   }
 
@@ -639,11 +705,13 @@ class ClassMultiplayer {
     if (mesh.userData.charRoot) {
       mesh.userData.charRoot.rotation.z = 0;
       mesh.userData.charRoot.rotation.x = 0;
+      mesh.userData.charRoot.position.x = 0;
     }
     if (!ap) return;
     if (ap.arms) {
       ap.arms.forEach((arm, idx) => {
         arm.rotation.x = 0;
+        arm.rotation.y = 0;
         arm.rotation.z = idx === 0 ? 0.25 : -0.25;
       });
     }
@@ -653,6 +721,7 @@ class ClassMultiplayer {
     if (ap.head) {
       ap.head.rotation.z = 0;
       ap.head.rotation.x = 0;
+      ap.head.rotation.y = 0;
     }
   }
 
@@ -661,7 +730,11 @@ class ClassMultiplayer {
     const em = mesh.userData.emote;
     const elapsedMs = nowMs - em.startedAt;
     if (elapsedMs >= em.duration) {
+      if (em.type === 'freeze') {
+        this.spawnSparkBurst(mesh.position, 0xbae6fd, 18);
+      }
       mesh.position.y = 0;
+      this._cleanupEmoteExtras(mesh);
       this._resetAnimPartsPose(mesh);
       this._clearEmoteSprite(mesh);
       mesh.userData.emote = null;
@@ -689,9 +762,14 @@ class ClassMultiplayer {
       }
       if (ap.head) ap.head.rotation.z = Math.sin(t * 5) * 0.14;
     } else if (em.type === 'dance') {
-      mesh.position.y = Math.abs(Math.sin(t * 9.5)) * 0.44;
+      mesh.position.y = Math.abs(Math.sin(t * 9.5)) * 0.48;
       mesh.rotation.y = em.baseRotY + progress * Math.PI * 2;
-      if (charRoot) charRoot.rotation.z = Math.sin(t * 9.5) * 0.18;
+      if (charRoot) charRoot.rotation.z = Math.sin(t * 9.5) * 0.2;
+      if (mesh.userData.danceRing) {
+        mesh.userData.danceRing.material.color.setHSL((t * 1.4) % 1, 0.9, 0.6);
+        const rs = 1 + Math.sin(t * 9.5) * 0.14;
+        mesh.userData.danceRing.scale.set(rs, rs, 1);
+      }
       if (ap.arms && ap.arms.length >= 2) {
         ap.arms[0].rotation.z = 1.65 + Math.sin(t * 9.5) * 0.85;
         ap.arms[1].rotation.z = -1.65 + Math.sin(t * 9.5) * 0.85;
@@ -703,14 +781,14 @@ class ClassMultiplayer {
         ap.legs[1].rotation.x = -Math.sin(t * 9.5) * 0.5;
       }
     } else if (em.type === 'highfive') {
-      mesh.position.y = Math.sin(Math.min(1, progress * 1.6) * Math.PI) * 0.7;
+      mesh.position.y = Math.sin(Math.min(1, progress * 1.6) * Math.PI) * 0.72;
       if (ap.arms && ap.arms.length >= 2) {
         ap.arms[1].rotation.x = -1.85;
         ap.arms[1].rotation.z = -0.35;
       }
       if (ap.head) ap.head.rotation.x = -0.15;
-    } else if (em.type === 'snowball_throw') {
-      mesh.position.y = Math.sin(progress * Math.PI) * 0.22;
+    } else if (em.type === 'snowball_throw' || em.type === 'gift_throw') {
+      mesh.position.y = Math.sin(progress * Math.PI) * 0.24;
       if (ap.arms && ap.arms.length >= 2) {
         ap.arms[1].rotation.x = -2.1 + progress * 2.7;
         ap.arms[1].rotation.z = -0.25;
@@ -722,35 +800,152 @@ class ClassMultiplayer {
         ap.arms[0].rotation.z = 1.2 + Math.sin(t * 14) * 0.3;
         ap.arms[1].rotation.z = -1.2 - Math.sin(t * 14) * 0.3;
       }
-    } else if (em.type === 'cheer') {
-      mesh.position.y = Math.abs(Math.sin(t * 7.5)) * 0.52;
+    } else if (em.type === 'slap_attacker') {
+      const swing = Math.sin(progress * Math.PI);
+      if (charRoot) charRoot.rotation.z = -swing * 0.16;
       if (ap.arms && ap.arms.length >= 2) {
-        ap.arms[0].rotation.z = 2.4 + Math.sin(t * 10) * 0.25;
-        ap.arms[1].rotation.z = -2.4 - Math.sin(t * 10) * 0.25;
+        ap.arms[1].rotation.x = -1.45;
+        ap.arms[1].rotation.z = -1.9 + swing * 2.4;
+      }
+    } else if (em.type === 'slap_hit') {
+      const slideFrac = Math.min(1, progress / 0.35);
+      if (em.endX !== undefined && em.endZ !== undefined) {
+        mesh.position.x = em.startX + (em.endX - em.startX) * slideFrac;
+        mesh.position.z = em.startZ + (em.endZ - em.startZ) * slideFrac;
+      }
+      mesh.position.y = Math.sin(slideFrac * Math.PI) * 0.45;
+      if (charRoot) charRoot.rotation.z = (1 - progress) * Math.sin(t * 20) * 0.28;
+      if (ap.head) ap.head.rotation.y = Math.sin(t * 14) * 0.55 * (1 - progress);
+      if (ap.arms && ap.arms.length >= 2) {
+        ap.arms[0].rotation.z = 1.4;
+        ap.arms[1].rotation.z = -1.4;
+      }
+    } else if (em.type === 'kick_attacker') {
+      const kick = Math.sin(progress * Math.PI);
+      mesh.position.y = kick * 0.2;
+      if (charRoot) charRoot.rotation.x = -kick * 0.25;
+      if (ap.legs && ap.legs.length >= 2) {
+        ap.legs[1].rotation.x = -1.65 * kick;
+      }
+      if (ap.arms && ap.arms.length >= 2) {
+        ap.arms[0].rotation.z = 1.3;
+        ap.arms[1].rotation.z = -1.3;
+      }
+    } else if (em.type === 'kick_fly') {
+      const flyFrac = Math.min(1, progress / 0.72);
+      if (em.endX !== undefined && em.endZ !== undefined) {
+        mesh.position.x = em.startX + (em.endX - em.startX) * flyFrac;
+        mesh.position.z = em.startZ + (em.endZ - em.startZ) * flyFrac;
+      }
+      mesh.position.y = flyFrac < 1 ? Math.sin(flyFrac * Math.PI) * 3.8 : 0;
+      if (charRoot) {
+        if (flyFrac < 1) {
+          charRoot.rotation.x = flyFrac * Math.PI * 2;
+        } else {
+          const settle = (progress - 0.72) / 0.28;
+          charRoot.rotation.x = Math.sin(settle * Math.PI * 2) * 0.25 * (1 - settle);
+        }
+      }
+      if (ap.arms && ap.arms.length >= 2) {
+        ap.arms[0].rotation.z = 2.4 + Math.sin(t * 20) * 0.4;
+        ap.arms[1].rotation.z = -2.4 - Math.sin(t * 20) * 0.4;
+      }
+      if (flyFrac >= 1 && !em.landed) {
+        em.landed = true;
+        this.spawnSparkBurst(mesh.position, 0xffffff, 26);
+      }
+    } else if (em.type === 'hug') {
+      mesh.position.y = Math.abs(Math.sin(t * 4)) * 0.12;
+      if (charRoot) charRoot.rotation.z = Math.sin(t * 5) * 0.08;
+      if (ap.arms && ap.arms.length >= 2) {
+        ap.arms[0].rotation.x = -1.35;
+        ap.arms[1].rotation.x = -1.35;
+        ap.arms[0].rotation.z = -0.35 + Math.sin(t * 6) * 0.1;
+        ap.arms[1].rotation.z = 0.35 - Math.sin(t * 6) * 0.1;
+      }
+    } else if (em.type === 'freeze') {
+      if (charRoot) charRoot.position.x = Math.sin(t * 45) * 0.045;
+      if (ap.arms && ap.arms.length >= 2) {
+        ap.arms[0].rotation.z = 0.55;
+        ap.arms[1].rotation.z = -0.55;
+      }
+    } else if (em.type === 'cheer' || em.type === 'gift_open') {
+      mesh.position.y = Math.abs(Math.sin(t * 7.5)) * 0.54;
+      if (ap.arms && ap.arms.length >= 2) {
+        ap.arms[0].rotation.z = 2.45 + Math.sin(t * 10) * 0.25;
+        ap.arms[1].rotation.z = -2.45 - Math.sin(t * 10) * 0.25;
       }
       if (ap.tail) ap.tail.rotation.y = Math.sin(t * 14) * 0.7;
     }
     return true;
   }
 
-  launchSnowball(fromMesh, toMesh, onHit) {
+  launchProjectile(fromMesh, toMesh, kind = 'snowball', onHit = null) {
     if (!fromMesh || !toMesh || !this.scene3D) return;
-    const ball = new THREE.Mesh(
-      new THREE.SphereGeometry(0.28, 12, 12),
-      new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xbae6fd, emissiveIntensity: 0.35, roughness: 0.3 })
-    );
+    let proj;
+    if (kind === 'gift') {
+      proj = new THREE.Group();
+      const box = new THREE.Mesh(
+        new THREE.BoxGeometry(0.55, 0.5, 0.55),
+        new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xdc2626, emissiveIntensity: 0.4, roughness: 0.3 })
+      );
+      const rib = new THREE.Mesh(
+        new THREE.BoxGeometry(0.58, 0.53, 0.14),
+        new THREE.MeshStandardMaterial({ color: 0xffd700, emissive: 0xf59e0b, emissiveIntensity: 0.5 })
+      );
+      const rib2 = new THREE.Mesh(
+        new THREE.BoxGeometry(0.14, 0.53, 0.58),
+        new THREE.MeshStandardMaterial({ color: 0xffd700, emissive: 0xf59e0b, emissiveIntensity: 0.5 })
+      );
+      proj.add(box, rib, rib2);
+    } else {
+      proj = new THREE.Mesh(
+        new THREE.SphereGeometry(0.28, 12, 12),
+        new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xbae6fd, emissiveIntensity: 0.35, roughness: 0.3 })
+      );
+    }
     const start = fromMesh.position.clone().add(new THREE.Vector3(0, 1.7, 0));
     const end = toMesh.position.clone().add(new THREE.Vector3(0, 1.6, 0));
-    ball.position.copy(start);
-    this.scene3D.scene.add(ball);
+    proj.position.copy(start);
+    this.scene3D.scene.add(proj);
 
     this.activeSnowballs.push({
-      mesh: ball,
+      mesh: proj,
+      kind,
       start,
       end,
       startedAt: performance.now(),
-      duration: 520,
+      duration: kind === 'gift' ? 680 : 520,
       onHit
+    });
+  }
+
+  launchSnowball(fromMesh, toMesh, onHit) {
+    this.launchProjectile(fromMesh, toMesh, 'snowball', onHit);
+  }
+
+  spawnFireworkBurst(pos) {
+    if (!pos || !this.scene3D) return;
+    const cols = [0xf43f5e, 0xfde047, 0x38bdf8, 0xa855f7, 0x4ade80];
+    cols.forEach((col, idx) => {
+      const geo = new THREE.SphereGeometry(0.13, 8, 8);
+      const mat = new THREE.MeshBasicMaterial({ color: col });
+      for (let i = 0; i < 6; i++) {
+        const m = new THREE.Mesh(geo, mat);
+        m.position.set(pos.x, pos.y + 2.2, pos.z);
+        this.scene3D.scene.add(m);
+        const angle = (i / 6) * Math.PI * 2 + idx * 0.35;
+        const speed = 0.04 + Math.random() * 0.09;
+        this.activeSparks.push({
+          mesh: m,
+          vx: Math.cos(angle) * speed,
+          vy: 0.16 + Math.random() * 0.16,
+          vz: Math.sin(angle) * speed,
+          life: 1.25,
+          sharedGeo: i === 0 ? geo : null,
+          sharedMat: i === 0 ? mat : null
+        });
+      }
     });
   }
 
@@ -777,10 +972,15 @@ class ClassMultiplayer {
   }
 
   _stepPlayerMotionAndEmote(mesh, targetX, targetZ, moveLerp, walkStep, bobHeight, idlePhase, nowMs) {
+    const hasEmote = Boolean(mesh.userData && mesh.userData.emote);
+    if (hasEmote && mesh.userData.emote.locksMovement) {
+      this.updateMeshEmote(mesh, nowMs);
+      return;
+    }
+
     const dx = targetX - mesh.position.x;
     const dz = targetZ - mesh.position.z;
     const dist = Math.hypot(dx, dz);
-    const hasEmote = Boolean(mesh.userData && mesh.userData.emote);
 
     if (dist > 0.15) {
       mesh.position.x += dx * moveLerp;
@@ -825,18 +1025,30 @@ class ClassMultiplayer {
       );
     }
 
-    // 3. Flying snowballs
+    // 3. Flying snowballs & gifts
     for (let i = this.activeSnowballs.length - 1; i >= 0; i--) {
       const sb = this.activeSnowballs[i];
       const prog = Math.min(1, (nowMs - sb.startedAt) / sb.duration);
       sb.mesh.position.lerpVectors(sb.start, sb.end, prog);
-      sb.mesh.position.y += Math.sin(prog * Math.PI) * 2.2;
+      sb.mesh.position.y += Math.sin(prog * Math.PI) * 2.5;
+      sb.mesh.rotation.y += 0.18;
+      sb.mesh.rotation.x += 0.1;
       if (prog >= 1) {
         this.scene3D.scene.remove(sb.mesh);
-        sb.mesh.geometry.dispose();
-        sb.mesh.material.dispose();
+        if (sb.mesh.geometry) sb.mesh.geometry.dispose();
+        if (sb.mesh.material) sb.mesh.material.dispose();
+        if (sb.mesh.children) {
+          sb.mesh.children.forEach(ch => {
+            if (ch.geometry) ch.geometry.dispose();
+            if (ch.material) ch.material.dispose();
+          });
+        }
         this.activeSnowballs.splice(i, 1);
-        this.spawnSparkBurst(sb.end.clone().setY(0), 0xffffff, 18);
+        if (sb.kind === 'gift') {
+          this.spawnFireworkBurst(sb.end.clone().setY(0));
+        } else {
+          this.spawnSparkBurst(sb.end.clone().setY(0), 0xffffff, 20);
+        }
         if (typeof sb.onHit === 'function') sb.onHit();
       }
     }

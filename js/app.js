@@ -1544,7 +1544,8 @@ class AdventApp {
   handlePlayerInteractEvent(msg) {
     if (!this.multiplayer || !msg) return;
     const myId = this.multiplayer.myId || "me";
-    const fromMesh = (msg.fromId === myId || msg.fromId === "me")
+    const isLocalFrom = (msg.fromId === myId || msg.fromId === "me");
+    const fromMesh = isLocalFrom
       ? this.multiplayer.localPlayerMesh
       : (this.multiplayer.remotePlayers.get(msg.fromId)?.mesh || null);
 
@@ -1559,6 +1560,47 @@ class AdventApp {
         if (npc) toMesh = npc.group;
       }
     }
+
+    const updateEntityTarget = (targetId, mesh, x, z, syncIfLocal = false) => {
+      if (!mesh) return;
+      if (mesh === this.multiplayer.localPlayerMesh) {
+        mesh.userData.targetX = x;
+        mesh.userData.targetZ = z;
+        if (syncIfLocal) this.multiplayer.sendMove(x, z);
+      } else if (targetId && this.multiplayer.remotePlayers.has(targetId)) {
+        const rp = this.multiplayer.remotePlayers.get(targetId);
+        rp.targetX = x;
+        rp.targetZ = z;
+      }
+    };
+
+    const runWithApproach = (stopDist, onImpact) => {
+      if (!fromMesh || !toMesh || fromMesh === toMesh) {
+        onImpact();
+        return;
+      }
+      const dx = toMesh.position.x - fromMesh.position.x;
+      const dz = toMesh.position.z - fromMesh.position.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist <= stopDist + 1.5) {
+        this.multiplayer.faceEachOther(fromMesh, toMesh);
+        onImpact();
+        return;
+      }
+      const nx = dx / dist;
+      const nz = dz / dist;
+      const nearX = Math.max(-140, Math.min(140, toMesh.position.x - nx * stopDist));
+      const nearZ = Math.max(-140, Math.min(140, toMesh.position.z - nz * stopDist));
+      updateEntityTarget(msg.fromId, fromMesh, nearX, nearZ, isLocalFrom);
+      setTimeout(() => {
+        if (dist > 6) {
+          fromMesh.position.x = nearX;
+          fromMesh.position.z = nearZ;
+        }
+        this.multiplayer.faceEachOther(fromMesh, toMesh);
+        onImpact();
+      }, 360);
+    };
 
     if (fromMesh && toMesh && fromMesh !== toMesh) {
       this.multiplayer.faceEachOther(fromMesh, toMesh);
@@ -1578,15 +1620,83 @@ class AdventApp {
       if (toMesh && toMesh !== fromMesh) {
         this.multiplayer.triggerEmote(toMesh, "dance", "🕺 Танцюємо!");
       }
-      if (fromMesh) this.multiplayer.spawnSparkBurst(fromMesh.position, 0x38bdf8, 12);
+      if (fromMesh) this.multiplayer.spawnSparkBurst(fromMesh.position, 0x38bdf8, 14);
       if (window.holidayAudio) window.holidayAudio.playSuccess();
     } else if (act === "highfive") {
-      if (fromMesh) this.multiplayer.triggerEmote(fromMesh, "highfive", "🙌 П'ять!");
-      if (toMesh && toMesh !== fromMesh) {
-        this.multiplayer.triggerEmote(toMesh, "highfive", "🙌 Дай п'ять!");
-        this.multiplayer.spawnSparkBurst(toMesh.position, 0xfde047, 18);
-      }
-      if (window.holidayAudio) window.holidayAudio.playPop();
+      runWithApproach(1.6, () => {
+        if (fromMesh) this.multiplayer.triggerEmote(fromMesh, "highfive", "🙌 П'ять!");
+        if (toMesh && toMesh !== fromMesh) {
+          this.multiplayer.triggerEmote(toMesh, "highfive", "🙌 Дай п'ять!");
+          this.multiplayer.spawnSparkBurst(toMesh.position, 0xfde047, 20);
+        }
+        if (window.holidayAudio) window.holidayAudio.playPop();
+      });
+    } else if (act === "hug") {
+      runWithApproach(1.2, () => {
+        if (fromMesh) {
+          this.multiplayer.triggerEmote(fromMesh, "hug", "🤗 Обіймашки!");
+          this.multiplayer.spawnSparkBurst(fromMesh.position, 0xf43f5e, 16);
+        }
+        if (toMesh && toMesh !== fromMesh) {
+          this.multiplayer.triggerEmote(toMesh, "hug", "💖 Тепло!");
+          this.multiplayer.spawnSparkBurst(toMesh.position, 0xf472b6, 16);
+        }
+        if (window.holidayAudio) window.holidayAudio.playSuccess();
+      });
+    } else if (act === "slap") {
+      runWithApproach(1.6, () => {
+        if (fromMesh) this.multiplayer.triggerEmote(fromMesh, "slap_attacker", "🖐️ Шльоп!");
+        if (toMesh && toMesh !== fromMesh) {
+          setTimeout(() => {
+            const dx = toMesh.position.x - (fromMesh ? fromMesh.position.x : 0);
+            const dz = toMesh.position.z - (fromMesh ? fromMesh.position.z : 0);
+            const len = Math.hypot(dx, dz) || 1;
+            const endX = Math.max(-138, Math.min(138, toMesh.position.x + (dx / len) * 2.0));
+            const endZ = Math.max(-138, Math.min(138, toMesh.position.z + (dz / len) * 2.0));
+            updateEntityTarget(msg.targetId, toMesh, endX, endZ, msg.targetId === myId);
+            this.multiplayer.triggerEmote(toMesh, "slap_hit", "😵 Ой, ляпас!", {
+              startX: toMesh.position.x,
+              startZ: toMesh.position.z,
+              endX,
+              endZ,
+              locksMovement: true
+            });
+            this.multiplayer.spawnSparkBurst(toMesh.position, 0xfde047, 18);
+            if (window.holidayAudio) window.holidayAudio.playPop();
+          }, 190);
+        }
+      });
+    } else if (act === "kick") {
+      runWithApproach(1.5, () => {
+        if (fromMesh) this.multiplayer.triggerEmote(fromMesh, "kick_attacker", "🦵 БАМ!");
+        if (toMesh && toMesh !== fromMesh) {
+          setTimeout(() => {
+            let dx = toMesh.position.x - (fromMesh ? fromMesh.position.x : 0);
+            let dz = toMesh.position.z - (fromMesh ? fromMesh.position.z : 0);
+            let len = Math.hypot(dx, dz);
+            if (len < 0.05 && fromMesh) {
+              dx = Math.sin(fromMesh.rotation.y);
+              dz = Math.cos(fromMesh.rotation.y);
+              len = 1;
+            } else if (len < 0.05) {
+              dx = 0; dz = 1; len = 1;
+            }
+            const flyDist = 7.8;
+            const endX = Math.max(-138, Math.min(138, toMesh.position.x + (dx / len) * flyDist));
+            const endZ = Math.max(-138, Math.min(138, toMesh.position.z + (dz / len) * flyDist));
+            updateEntityTarget(msg.targetId, toMesh, endX, endZ, msg.targetId === myId);
+            this.multiplayer.spawnSparkBurst(toMesh.position, 0xfbbf24, 18);
+            this.multiplayer.triggerEmote(toMesh, "kick_fly", "💨 Улітаю!", {
+              startX: toMesh.position.x,
+              startZ: toMesh.position.z,
+              endX,
+              endZ,
+              locksMovement: true
+            });
+            if (window.holidayAudio) window.holidayAudio.playPop();
+          }, 220);
+        }
+      });
     } else if (act === "snowball") {
       if (fromMesh) this.multiplayer.triggerEmote(fromMesh, "snowball_throw", "❄️ Тримай!");
       if (fromMesh && toMesh && fromMesh !== toMesh) {
@@ -1595,14 +1705,30 @@ class AdventApp {
           if (window.holidayAudio) window.holidayAudio.playPop();
         });
       }
+    } else if (act === "freeze") {
+      if (fromMesh) this.multiplayer.triggerEmote(fromMesh, "snowball_throw", "🧊 Заморозка!");
+      if (fromMesh && toMesh && fromMesh !== toMesh) {
+        this.multiplayer.launchSnowball(fromMesh, toMesh, () => {
+          this.multiplayer.triggerEmote(toMesh, "freeze", "🥶 Бррр!", { locksMovement: true });
+          if (window.holidayAudio) window.holidayAudio.playPop();
+        });
+      }
+    } else if (act === "gift") {
+      if (fromMesh) this.multiplayer.triggerEmote(fromMesh, "gift_throw", "🎁 Тобі!");
+      if (fromMesh && toMesh && fromMesh !== toMesh) {
+        this.multiplayer.launchProjectile(fromMesh, toMesh, "gift", () => {
+          this.multiplayer.triggerEmote(toMesh, "gift_open", "🎁 Дякую!");
+          if (window.holidayAudio) window.holidayAudio.playSuccess();
+        });
+      }
     } else if (act === "cheer") {
       if (fromMesh) {
-        this.multiplayer.triggerEmote(fromMesh, "cheer", "🎉 Ура!");
-        this.multiplayer.spawnSparkBurst(fromMesh.position, 0xf472b6, 14);
+        this.multiplayer.triggerEmote(fromMesh, "cheer", "🎆 Салют!");
+        this.multiplayer.spawnFireworkBurst(fromMesh.position);
       }
       if (toMesh && toMesh !== fromMesh) {
         this.multiplayer.triggerEmote(toMesh, "cheer", "⭐ Клас!");
-        this.multiplayer.spawnSparkBurst(toMesh.position, 0x34d399, 16);
+        this.multiplayer.spawnFireworkBurst(toMesh.position);
       }
       if (window.holidayAudio) window.holidayAudio.playSuccess();
     }
@@ -1613,8 +1739,13 @@ class AdventApp {
         wave: `👋 ${msg.fromName} привітався(лася) з тобою!`,
         dance: `💃 ${msg.fromName} танцює разом із тобою!`,
         highfive: `🙌 ${msg.fromName} дав(ла) тобі п'ять!`,
+        hug: `🤗 ${msg.fromName} обійняв(ла) тебе!`,
         snowball: `❄️ ${msg.fromName} кинув(ла) у тебе сніжку!`,
-        cheer: `🎉 ${msg.fromName} святкує разом із тобою!`
+        slap: `🖐️ ${msg.fromName} дав(ла) тобі ляпаса!`,
+        kick: `🦵 ${msg.fromName} дав(ла) тобі піджопника — тримайся!`,
+        freeze: `🧊 ${msg.fromName} заморозив(ла) тебе в крижинку!`,
+        gift: `🎁 ${msg.fromName} подарував(ла) тобі сюрприз!`,
+        cheer: `🎆 ${msg.fromName} запускає святковий салют!`
       };
       this.showToast(texts[act] || `✨ ${msg.fromName} взаємодіє з тобою!`);
     }
