@@ -2,7 +2,7 @@
 <html lang="uk">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>6-Л «Майбутні зірочки» | 3D Новорічний Адвент-Календар 2026</title>
   
   <!-- Favicon -->
@@ -479,7 +479,7 @@
         <!-- Admin Main Content (Tabs) -->
         <div id="admin-panel-content" style="display: none; flex-direction: column; gap: 14px;">
           <!-- Admin Tabs Header -->
-          <div style="display: flex; gap: 8px; border-bottom: 1px solid rgba(255,255,255,0.12); padding-bottom: 8px;">
+          <div class="admin-tabs-header">
             <button id="admin-tab-subs" class="btn-icon active-tab" style="padding: 8px 16px; border-radius: 10px;">
               📸🎬 Звіти, відео та нагороди
             </button>
@@ -504,15 +504,15 @@
 
           <!-- Tab 2: Edit Tasks -->
           <div id="admin-view-tasks" style="display: none; flex-direction: column; gap: 12px;">
-            <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;">
-              <label style="font-weight: 700; color: #93c5fd; font-size: 0.9rem;">
+            <div class="admin-task-day-row">
+              <label class="admin-task-day-label">
                 Оберіть день для редагування:
-                <select id="admin-task-day-select" class="form-input" style="width: auto; display: inline-block; margin-left: 8px; padding: 6px 12px;"></select>
+                <select id="admin-task-day-select" class="form-input admin-task-select"></select>
               </label>
               <span id="admin-task-save-status" style="font-size: 0.85rem; color: #34d399; display: none;">✓ Збережено!</span>
             </div>
 
-            <div style="display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 10px;">
+            <div class="admin-task-row-3">
               <div>
                 <label style="font-size: 0.8rem; color: var(--text-muted);">Назва завдання:</label>
                 <input type="text" id="admin-task-title" class="form-input" style="padding: 8px 12px;">
@@ -535,7 +535,7 @@
               <textarea id="admin-task-desc" class="form-input" rows="3" style="resize: vertical; padding: 10px;"></textarea>
             </div>
 
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+            <div class="admin-task-row-2">
               <div>
                 <label style="font-size: 0.8rem; color: var(--text-muted);">Порада Ельфа:</label>
                 <textarea id="admin-task-elftip" class="form-input" rows="2" style="resize: vertical; padding: 8px;"></textarea>

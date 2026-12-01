@@ -71,6 +71,11 @@ class AdventApp {
     // 7. Auto-sync pending progress when Render wakes up or tab becomes visible
     setInterval(() => this.flushPendingSync(), 20000);
     window.addEventListener("online", () => this.flushPendingSync());
+    window.addEventListener("resize", () => {
+      if (this.currentView === "2d") {
+        this.syncGridTopPadding();
+      }
+    });
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "visible") {
         this.flushPendingSync();
@@ -771,12 +776,24 @@ class AdventApp {
     });
   }
 
+  syncGridTopPadding() {
+    const gridContainer = document.getElementById("grid-view-container");
+    const topBar = document.querySelector(".top-bar");
+    if (gridContainer && topBar) {
+      const rect = topBar.getBoundingClientRect();
+      if (rect.bottom > 0) {
+        gridContainer.style.paddingTop = `${Math.ceil(rect.bottom + 14)}px`;
+      }
+    }
+  }
+
   toggleView(targetView) {
     this.currentView = targetView || (this.currentView === "3d" ? "2d" : "3d");
     const gridContainer = document.getElementById("grid-view-container");
     const viewBtnText = document.getElementById("view-btn-text");
 
     if (this.currentView === "2d") {
+      this.syncGridTopPadding();
       gridContainer.classList.add("active");
       if (viewBtnText) viewBtnText.textContent = "3D Світ 🌐";
     } else {

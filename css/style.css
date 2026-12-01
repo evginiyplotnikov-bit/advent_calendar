@@ -29,6 +29,7 @@ body {
   color: var(--text-main);
   overflow: hidden;
   height: 100vh;
+  height: 100dvh;
   width: 100vw;
   user-select: none;
 }
@@ -55,7 +56,7 @@ body {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 16px 20px;
+  padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
 }
 
 .interactive-ui {
@@ -67,14 +68,16 @@ body {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 10px 12px;
   background: var(--surface-glass);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   border: 1px solid var(--surface-glass-border);
   border-radius: 20px;
-  padding: 10px 18px;
+  padding: 10px 16px;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+  max-width: 100%;
 }
 
 .logo-area {
@@ -113,7 +116,8 @@ body {
 .stats-group {
   display: flex;
   align-items: center;
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .stat-pill {
@@ -147,6 +151,7 @@ body {
 .controls-group {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
 }
 
@@ -332,6 +337,7 @@ body {
   left: 0;
   width: 100vw;
   height: 100vh;
+  height: 100dvh;
   z-index: 100;
   background: rgba(0, 0, 0, 0.75);
   backdrop-filter: blur(10px);
@@ -743,54 +749,51 @@ input:checked + .slider:before {
   opacity: 1;
 }
 
-/* Responsive adjustments */
-@media (max-width: 900px) {
-  .top-bar {
-    padding: 8px 12px;
-  }
-  .logo-titles p {
-    display: none;
-  }
-  .stat-pill span.label {
-    display: none;
-  }
-  .btn-icon span.btn-label {
-    display: none;
-  }
-  .hint-pill {
-    display: none;
-  }
+/* Admin Task Editor Responsive Helpers */
+.admin-tabs-header {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  padding-bottom: 8px;
 }
 
-@media (max-width: 600px) {
-  .ui-overlay {
-    padding: 10px;
-  }
-  .logo-titles h1 {
-    font-size: 0.95rem;
-  }
-  .logo-icon {
-    font-size: 1.5rem;
-  }
-  .stat-pill {
-    padding: 4px 10px;
-    font-size: 0.78rem;
-  }
-  .btn-icon {
-    padding: 6px 10px;
-  }
-  .modal-card {
-    border-radius: 20px;
-  }
-  .modal-body {
-    padding: 16px;
-  }
-  .modal-day-title {
-    font-size: 1.2rem;
-  }
-  .task-text {
-    font-size: 0.95rem;
-  }
+.admin-task-day-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.admin-task-day-label {
+  font-weight: 700;
+  color: #93c5fd;
+  font-size: 0.9rem;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  width: 100%;
+}
+
+.admin-task-select {
+  width: auto;
+  max-width: 100%;
+  padding: 6px 12px;
+  flex: 1 1 220px;
+}
+
+.admin-task-row-3 {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr;
+  gap: 10px;
+}
+
+.admin-task-row-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
 }
 
 /* 6-Л «Майбутні зірочки» Specific Styles */
@@ -1483,4 +1486,298 @@ input:checked + .slider:before {
   color: #fff !important;
   font-weight: 700;
   box-shadow: 0 0 12px rgba(16, 185, 129, 0.35);
+}
+
+/* =====================================================
+   Mobile & Tablet Full Responsive Menu / Layout System
+   ===================================================== */
+@media (max-width: 1120px) {
+  .top-bar {
+    padding: 8px 12px;
+    gap: 8px 10px;
+  }
+  .logo-titles p {
+    display: none;
+  }
+  .hint-pill {
+    display: none;
+  }
+  #grid-view-container {
+    padding-top: 135px;
+  }
+}
+
+@media (max-width: 768px) {
+  .ui-overlay {
+    padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+  }
+
+  .top-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    padding: 8px 10px;
+    border-radius: 16px;
+  }
+
+  .logo-area {
+    gap: 8px;
+  }
+
+  .logo-icon {
+    font-size: 1.4rem;
+  }
+
+  .logo-titles h1 {
+    font-size: 0.96rem;
+  }
+
+  .stats-group {
+    gap: 5px;
+    width: 100%;
+  }
+
+  .stat-pill {
+    padding: 4px 9px;
+    font-size: 0.74rem;
+    gap: 5px;
+    border-radius: 10px;
+  }
+
+  .stat-pill .icon {
+    font-size: 0.9rem;
+  }
+
+  /* Ensure ALL menu buttons wrap cleanly and stay 100% visible */
+  .controls-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    width: 100%;
+  }
+
+  .controls-group .btn-icon,
+  .stats-group .btn-icon {
+    padding: 6px 8px;
+    font-size: 0.74rem;
+    border-radius: 10px;
+    gap: 4px;
+    justify-content: center;
+    white-space: nowrap;
+  }
+
+  .controls-group .btn-icon {
+    flex: 1 1 auto;
+  }
+
+  /* Bottom action sits left while camera arrows sit right */
+  .bottom-bar {
+    justify-content: flex-start;
+  }
+
+  .bottom-actions .btn-icon {
+    padding: 9px 14px;
+    font-size: 0.82rem;
+    border-radius: 14px;
+  }
+
+  .camera-controls {
+    bottom: max(10px, env(safe-area-inset-bottom));
+    right: max(8px, env(safe-area-inset-right));
+  }
+
+  .cam-btn-grid {
+    grid-template-columns: repeat(3, 38px);
+    grid-template-rows: repeat(3, 38px);
+    gap: 4px;
+  }
+
+  .cam-btn {
+    width: 38px;
+    height: 38px;
+    font-size: 1.05rem;
+    border-radius: 10px;
+  }
+
+  #toast {
+    bottom: 142px;
+    max-width: calc(100vw - 24px);
+    font-size: 0.82rem;
+    padding: 8px 16px;
+    text-align: center;
+  }
+
+  #grid-view-container {
+    padding: 185px 12px 90px;
+  }
+
+  .grid-title-area h2 {
+    font-size: 1.2rem;
+  }
+
+  .grid-cards {
+    grid-template-columns: repeat(auto-fill, minmax(105px, 1fr));
+    gap: 10px;
+  }
+
+  /* Modals on Phones */
+  .modal-backdrop {
+    padding: 8px;
+  }
+
+  .modal-card {
+    max-height: 92dvh;
+    border-radius: 20px;
+  }
+
+  .modal-header-banner {
+    padding: 16px 48px 14px 16px;
+    border-top-left-radius: 18px;
+    border-top-right-radius: 18px;
+  }
+
+  .modal-close-btn {
+    top: 12px;
+    right: 12px;
+    width: 34px;
+    height: 34px;
+  }
+
+  .modal-body {
+    padding: 14px;
+    gap: 12px;
+  }
+
+  .modal-day-title {
+    font-size: 1.15rem;
+  }
+
+  .task-box {
+    padding: 14px;
+  }
+
+  .task-text {
+    font-size: 0.94rem;
+  }
+
+  .outfit-grid,
+  .pants-grid {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+
+  .outfit-chip .chip-text,
+  .pants-chip .chip-text {
+    white-space: normal;
+    line-height: 1.15;
+  }
+
+  .admin-task-row-3,
+  .admin-task-row-2 {
+    grid-template-columns: 1fr;
+  }
+
+  .admin-tabs-header .btn-icon {
+    flex: 1 1 140px;
+    justify-content: center;
+    font-size: 0.8rem;
+    padding: 8px 10px !important;
+  }
+
+  .admin-sub-card {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .admin-sub-thumb,
+  .admin-sub-thumb-empty {
+    width: 100%;
+    height: 160px;
+  }
+
+  .lightbox-download {
+    top: 12px;
+    right: 66px;
+    height: 40px;
+    padding: 0 14px;
+    font-size: 0.84rem;
+  }
+
+  .lightbox-close {
+    top: 12px;
+    right: 12px;
+    width: 40px;
+    height: 40px;
+    font-size: 1.5rem;
+  }
+
+  .image-lightbox img,
+  .image-lightbox video {
+    max-width: 96vw;
+    max-height: 76vh;
+  }
+}
+
+@media (max-width: 400px) {
+  .logo-titles h1 {
+    font-size: 0.88rem;
+  }
+
+  .stat-pill {
+    padding: 3px 7px;
+    font-size: 0.7rem;
+  }
+
+  .controls-group .btn-icon,
+  .stats-group .btn-icon {
+    padding: 5px 7px;
+    font-size: 0.7rem;
+  }
+
+  .avatar-grid,
+  .hat-grid {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+  }
+
+  .avatar-chip {
+    font-size: 1.55rem;
+    padding: 6px 2px;
+  }
+
+  .cam-btn-grid {
+    grid-template-columns: repeat(3, 35px);
+    grid-template-rows: repeat(3, 35px);
+    gap: 3px;
+  }
+
+  .cam-btn {
+    width: 35px;
+    height: 35px;
+    font-size: 0.95rem;
+  }
+}
+
+/* Landscape mobile phones (short screen height) */
+@media (max-height: 500px) and (orientation: landscape) {
+  .top-bar {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    padding: 5px 10px;
+    gap: 5px 8px;
+  }
+  .logo-area {
+    display: none;
+  }
+  .controls-group .btn-icon,
+  .stats-group .btn-icon,
+  .stat-pill {
+    padding: 4px 7px;
+    font-size: 0.7rem;
+  }
+  #grid-view-container {
+    padding-top: 110px;
+  }
 }
