@@ -8,7 +8,11 @@ class AdventScene3D {
     this.container = document.getElementById(containerId);
     this.onBoxClick = onBoxClick;
     this.onTerrainClick = null;
+    this.onPlayerClick = null;
     this.multiplayer = null;
+    this._pointerDownPos = null;
+    this._touchStartPos = null;
+    this._lastTouchHandledAt = 0;
 
     this.scene = null;
     this.camera = null;
@@ -92,8 +96,12 @@ class AdventScene3D {
     // 8. Event Listeners
     window.addEventListener("resize", () => this.onWindowResize());
     this.container.addEventListener("mousemove", (e) => this.onMouseMove(e));
+    this.container.addEventListener("pointerdown", (e) => {
+      this._pointerDownPos = { x: e.clientX, y: e.clientY };
+    }, { passive: true });
     this.container.addEventListener("click", (e) => this.onClick(e));
     this.container.addEventListener("touchstart", (e) => this.onTouchStart(e), { passive: true });
+    this.container.addEventListener("touchend", (e) => this.onTouchEnd(e), { passive: true });
 
     // 9. Arrow Controls (buttons + keyboard)
     this.setupArrowControls();
@@ -843,13 +851,36 @@ class AdventScene3D {
       badge.position.y = 3.6;
       group.add(badge);
 
+      // Invisible hitbox cylinder for easy clicking/tapping
+      const hitbox = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.95, 0.95, 3.1, 8),
+        new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
+      );
+      hitbox.position.y = 1.55;
+      group.add(hitbox);
+
+      const animParts = (charModel.userData && charModel.userData.animParts) ? charModel.userData.animParts : { legs: [], arms: [], tail: null };
+      group.userData = {
+        playerId: `npc_${idx}`,
+        playerType: 'npc',
+        playerName: cfg.name,
+        playerAvatar: cfg.avatar,
+        charRoot: charModel,
+        animParts,
+        emote: null,
+        emoteSprite: null
+      };
+
       const start = cfg.waypoints[0];
       group.position.set(start.x, 0, start.z);
       this.scene.add(group);
 
       this.villageNPCs.push({
+        id: `npc_${idx}`,
+        name: cfg.name,
+        avatar: cfg.avatar,
         group,
-        animParts: (charModel.userData && charModel.userData.animParts) ? charModel.userData.animParts : { legs: [], arms: [], tail: null },
+        animParts,
         waypoints: cfg.waypoints,
         wpIndex: 1,
         speed: 0.045 + (idx % 3) * 0.01,
@@ -1378,6 +1409,79 @@ class AdventScene3D {
     }
   }
 
+  findInteractivePlayerHit() {
+    const targets = [];
+    if (this.multiplayer && this.multiplayer.remotePlayers) {
+      this.multiplayer.remotePlayers.forEach(p => {
+        if (p && p.mesh) targets.push(p.mesh);
+      });
+    }
+    if (this.villageNPCs) {
+      this.villageNPCs.forEach(npc => {
+        if (npc && npc.group) targets.push(npc.group);
+      });
+    }
+    if (targets.length === 0) return null;
+
+    const hits = this.raycaster.intersectObjects(targets, true);
+    for (const h of hits) {
+      let obj = h.object;
+      while (obj) {
+        if (obj.userData && obj.userData.playerId) {
+          return {
+            id: obj.userData.playerId,
+            type: obj.userData.playerType || 'player',
+            name: obj.userData.playerName || 'Гравець',
+            avatar: obj.userData.playerAvatar || '⭐',
+            completedCount: obj.userData.completedCount || 0,
+            mesh: obj
+          };
+        }
+        obj = obj.parent;
+      }
+    }
+    return null;
+  }
+
+  _handleSceneTap(clientX, clientY) {
+    if (this.animatingCamera) return;
+
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    this.mouse.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+    this.mouse.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+
+    this.raycaster.setFromCamera(this.mouse, this.camera);
+    const meshes = this.boxes.map(b => b.boxMesh);
+    const intersects = this.raycaster.intersectObjects(meshes);
+
+    if (intersects.length > 0) {
+      const hitMesh = intersects[0].object;
+      const day = hitMesh.userData.day;
+      if (this.onBoxClick) {
+        this.onBoxClick(day);
+      }
+      return;
+    }
+
+    const hitPlayer = this.findInteractivePlayerHit();
+    if (hitPlayer) {
+      if (this.onPlayerClick) {
+        this.onPlayerClick(hitPlayer, clientX, clientY);
+      }
+      return;
+    }
+
+    if (this.terrain) {
+      const terrainIntersects = this.raycaster.intersectObject(this.terrain);
+      if (terrainIntersects.length > 0) {
+        const pt = terrainIntersects[0].point;
+        if (this.onTerrainClick) {
+          this.onTerrainClick(pt.x, pt.z);
+        }
+      }
+    }
+  }
+
   onMouseMove(e) {
     const rect = this.renderer.domElement.getBoundingClientRect();
     this.mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
@@ -1409,64 +1513,39 @@ class AdventScene3D {
         this.hoveredBox.group.scale.set(1, 1, 1);
         this.hoveredBox = null;
       }
-      this.container.style.cursor = "grab";
+      const hitPlayer = this.findInteractivePlayerHit();
+      this.container.style.cursor = hitPlayer ? "pointer" : "grab";
     }
   }
 
   onClick(e) {
-    if (this.animatingCamera) return;
-
-    const rect = this.renderer.domElement.getBoundingClientRect();
-    this.mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-    this.mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-
-    this.raycaster.setFromCamera(this.mouse, this.camera);
-    const meshes = this.boxes.map(b => b.boxMesh);
-    const intersects = this.raycaster.intersectObjects(meshes);
-
-    if (intersects.length > 0) {
-      const hitMesh = intersects[0].object;
-      const day = hitMesh.userData.day;
-      if (this.onBoxClick) {
-        this.onBoxClick(day);
-      }
-    } else if (this.terrain) {
-      const terrainIntersects = this.raycaster.intersectObject(this.terrain);
-      if (terrainIntersects.length > 0) {
-        const pt = terrainIntersects[0].point;
-        if (this.onTerrainClick) {
-          this.onTerrainClick(pt.x, pt.z);
-        }
-      }
+    if (Date.now() - this._lastTouchHandledAt < 500) return;
+    if (this._pointerDownPos) {
+      const moved = Math.hypot(e.clientX - this._pointerDownPos.x, e.clientY - this._pointerDownPos.y);
+      this._pointerDownPos = null;
+      if (moved > 10) return;
     }
+    this._handleSceneTap(e.clientX, e.clientY);
   }
 
   onTouchStart(e) {
     if (e.touches.length === 1) {
-      const touch = e.touches[0];
-      const rect = this.renderer.domElement.getBoundingClientRect();
-      this.mouse.x = ((touch.clientX - rect.left) / rect.width) * 2 - 1;
-      this.mouse.y = -((touch.clientY - rect.top) / rect.height) * 2 + 1;
+      const t = e.touches[0];
+      this._touchStartPos = { x: t.clientX, y: t.clientY, time: Date.now() };
+    } else {
+      this._touchStartPos = null;
+    }
+  }
 
-      this.raycaster.setFromCamera(this.mouse, this.camera);
-      const meshes = this.boxes.map(b => b.boxMesh);
-      const intersects = this.raycaster.intersectObjects(meshes);
-
-      if (intersects.length > 0) {
-        const hitMesh = intersects[0].object;
-        const day = hitMesh.userData.day;
-        if (this.onBoxClick) {
-          this.onBoxClick(day);
-        }
-      } else if (this.terrain) {
-        const terrainIntersects = this.raycaster.intersectObject(this.terrain);
-        if (terrainIntersects.length > 0) {
-          const pt = terrainIntersects[0].point;
-          if (this.onTerrainClick) {
-            this.onTerrainClick(pt.x, pt.z);
-          }
-        }
-      }
+  onTouchEnd(e) {
+    if (!this._touchStartPos || e.changedTouches.length === 0) return;
+    const t = e.changedTouches[0];
+    const moved = Math.hypot(t.clientX - this._touchStartPos.x, t.clientY - this._touchStartPos.y);
+    const dt = Date.now() - this._touchStartPos.time;
+    this._touchStartPos = null;
+    if (moved < 14 && dt < 450) {
+      this._lastTouchHandledAt = Date.now();
+      this._handleSceneTap(t.clientX, t.clientY);
     }
   }
 
@@ -1548,7 +1627,13 @@ class AdventScene3D {
 
     // 6.8. Village NPCs walking around the houses
     if (this.villageNPCs && this.villageNPCs.length > 0) {
+      const nowMs = performance.now();
       this.villageNPCs.forEach(npc => {
+        if (npc.group.userData && npc.group.userData.emote && this.multiplayer) {
+          if (this.multiplayer.updateMeshEmote(npc.group, nowMs)) {
+            return;
+          }
+        }
         if (npc.pauseTimer > 0) {
           npc.pauseTimer -= 1;
           npc.group.position.y = 0;

@@ -19,6 +19,9 @@ class ClassMultiplayer {
     this.onRosterChange = null;
     this.onTaskCelebrate = null;
     this.onToast = null;
+    this.onPlayerInteract = null;
+    this.activeSnowballs = [];
+    this.activeSparks = [];
 
     this.init();
   }
@@ -249,6 +252,12 @@ class ClassMultiplayer {
           this.onTasksUpdated(msg.tasks);
         }
         break;
+
+      case 'player_interact':
+        if (this.onPlayerInteract) {
+          this.onPlayerInteract(msg);
+        }
+        break;
     }
   }
 
@@ -284,6 +293,14 @@ class ClassMultiplayer {
     sprite.position.y = 3.9;
     group.add(sprite);
 
+    // 4. Invisible cylindrical hitbox for reliable clicking/tapping on character
+    const hitbox = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.95, 0.95, 3.1, 8),
+      new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
+    );
+    hitbox.position.y = 1.55;
+    group.add(hitbox);
+
     group.position.set(initialX, 0, initialZ);
 
     group.userData = {
@@ -293,7 +310,9 @@ class ClassMultiplayer {
       targetX: initialX,
       targetZ: initialZ,
       walkPhase: Math.random() * Math.PI * 2,
-      isMoving: false
+      isMoving: false,
+      emote: null,
+      emoteSprite: null
     };
 
     return group;
@@ -444,6 +463,11 @@ class ClassMultiplayer {
           p.pants || 'classic'
         );
         this.scene3D.scene.add(newMesh);
+        newMesh.userData.playerId = p.id;
+        newMesh.userData.playerType = 'player';
+        newMesh.userData.playerName = p.name;
+        newMesh.userData.playerAvatar = p.avatar || '⭐';
+        newMesh.userData.completedCount = p.completedCount || 0;
         existing.mesh = newMesh;
         existing.avatar = p.avatar;
         existing.color = p.color;
@@ -455,6 +479,11 @@ class ClassMultiplayer {
       existing.targetX = p.x != null ? p.x : existing.targetX;
       existing.targetZ = p.z != null ? p.z : existing.targetZ;
       existing.completedCount = p.completedCount;
+      if (existing.mesh) {
+        existing.mesh.userData.playerName = p.name;
+        existing.mesh.userData.playerAvatar = p.avatar || '⭐';
+        existing.mesh.userData.completedCount = p.completedCount || 0;
+      }
       if (existing.mesh && existing.mesh.userData.sprite) {
         this.updateNameSprite(existing.mesh.userData.sprite, p.name, p.avatar, p.completedCount);
       }
@@ -471,6 +500,11 @@ class ClassMultiplayer {
       p.outfit || 'classic',
       p.pants || 'classic'
     );
+    mesh.userData.playerId = p.id;
+    mesh.userData.playerType = 'player';
+    mesh.userData.playerName = p.name;
+    mesh.userData.playerAvatar = p.avatar || '⭐';
+    mesh.userData.completedCount = p.completedCount || 0;
     this.scene3D.scene.add(mesh);
 
     this.remotePlayers.set(p.id, {
@@ -505,54 +539,323 @@ class ClassMultiplayer {
     jump();
   }
 
+  sendInteract(targetId, targetName, action) {
+    this.send({
+      type: 'player_interact',
+      targetId,
+      targetName,
+      action
+    });
+  }
+
+  _clearEmoteSprite(mesh) {
+    if (!mesh || !mesh.userData || !mesh.userData.emoteSprite) return;
+    const sp = mesh.userData.emoteSprite;
+    mesh.remove(sp);
+    if (sp.material) {
+      if (sp.material.map) sp.material.map.dispose();
+      sp.material.dispose();
+    }
+    mesh.userData.emoteSprite = null;
+  }
+
+  _createEmoteBubbleSprite(text) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 384;
+    canvas.height = 112;
+    const ctx = canvas.getContext('2d');
+
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.96)';
+    ctx.strokeStyle = '#3b82f6';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.roundRect(12, 10, 360, 82, 40);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#0f172a';
+    ctx.font = 'bold 34px "Montserrat", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, 192, 52);
+
+    const texture = new THREE.CanvasTexture(canvas);
+    const mat = new THREE.SpriteMaterial({ map: texture, transparent: true });
+    const sprite = new THREE.Sprite(mat);
+    sprite.scale.set(2.8, 0.82, 1);
+    sprite.position.y = 5.05;
+    return sprite;
+  }
+
+  faceEachOther(meshA, meshB) {
+    if (!meshA || !meshB) return;
+    const dx = meshB.position.x - meshA.position.x;
+    const dz = meshB.position.z - meshA.position.z;
+    if (Math.hypot(dx, dz) > 0.05) {
+      meshA.rotation.y = Math.atan2(dx, dz);
+      meshB.rotation.y = Math.atan2(-dx, -dz);
+    }
+  }
+
+  triggerEmote(mesh, action, bubbleText = null) {
+    if (!mesh || !mesh.userData) return;
+    const durations = {
+      wave: 2300,
+      dance: 3600,
+      highfive: 1800,
+      snowball_throw: 950,
+      snowball_hit: 1650,
+      cheer: 2600
+    };
+    const defaultLabels = {
+      wave: '👋 Привіт!',
+      dance: '💃 Танцюю!',
+      highfive: '🙌 Пʼять!',
+      snowball_throw: '❄️ Сніжка!',
+      snowball_hit: '❄️ Бах!',
+      cheer: '🎉 Ура!'
+    };
+    const duration = durations[action] || 2200;
+    const label = bubbleText || defaultLabels[action];
+
+    this._clearEmoteSprite(mesh);
+    if (label) {
+      const sp = this._createEmoteBubbleSprite(label);
+      mesh.add(sp);
+      mesh.userData.emoteSprite = sp;
+    }
+
+    mesh.userData.emote = {
+      type: action,
+      startedAt: performance.now(),
+      duration,
+      baseRotY: mesh.rotation.y
+    };
+  }
+
+  _resetAnimPartsPose(mesh) {
+    if (!mesh || !mesh.userData) return;
+    const ap = mesh.userData.animParts;
+    if (mesh.userData.charRoot) {
+      mesh.userData.charRoot.rotation.z = 0;
+      mesh.userData.charRoot.rotation.x = 0;
+    }
+    if (!ap) return;
+    if (ap.arms) {
+      ap.arms.forEach((arm, idx) => {
+        arm.rotation.x = 0;
+        arm.rotation.z = idx === 0 ? 0.25 : -0.25;
+      });
+    }
+    if (ap.legs) {
+      ap.legs.forEach(leg => { leg.rotation.x = 0; });
+    }
+    if (ap.head) {
+      ap.head.rotation.z = 0;
+      ap.head.rotation.x = 0;
+    }
+  }
+
+  updateMeshEmote(mesh, nowMs) {
+    if (!mesh || !mesh.userData || !mesh.userData.emote) return false;
+    const em = mesh.userData.emote;
+    const elapsedMs = nowMs - em.startedAt;
+    if (elapsedMs >= em.duration) {
+      mesh.position.y = 0;
+      this._resetAnimPartsPose(mesh);
+      this._clearEmoteSprite(mesh);
+      mesh.userData.emote = null;
+      return false;
+    }
+
+    const t = elapsedMs * 0.001;
+    const progress = elapsedMs / em.duration;
+    const ap = mesh.userData.animParts || {};
+    const charRoot = mesh.userData.charRoot;
+
+    if (mesh.userData.emoteSprite) {
+      mesh.userData.emoteSprite.position.y = 5.05 + Math.sin(t * 5) * 0.08;
+      if (progress > 0.8) {
+        mesh.userData.emoteSprite.material.opacity = Math.max(0, (1 - progress) / 0.2);
+      }
+    }
+
+    if (em.type === 'wave') {
+      mesh.position.y = Math.abs(Math.sin(t * 4.5)) * 0.14;
+      if (ap.arms && ap.arms.length >= 2) {
+        ap.arms[1].rotation.z = -2.35 + Math.sin(t * 14) * 0.48;
+        ap.arms[1].rotation.x = -0.35;
+        ap.arms[0].rotation.z = 0.25;
+      }
+      if (ap.head) ap.head.rotation.z = Math.sin(t * 5) * 0.14;
+    } else if (em.type === 'dance') {
+      mesh.position.y = Math.abs(Math.sin(t * 9.5)) * 0.44;
+      mesh.rotation.y = em.baseRotY + progress * Math.PI * 2;
+      if (charRoot) charRoot.rotation.z = Math.sin(t * 9.5) * 0.18;
+      if (ap.arms && ap.arms.length >= 2) {
+        ap.arms[0].rotation.z = 1.65 + Math.sin(t * 9.5) * 0.85;
+        ap.arms[1].rotation.z = -1.65 + Math.sin(t * 9.5) * 0.85;
+        ap.arms[0].rotation.x = Math.cos(t * 9.5) * 0.45;
+        ap.arms[1].rotation.x = -Math.cos(t * 9.5) * 0.45;
+      }
+      if (ap.legs && ap.legs.length >= 2) {
+        ap.legs[0].rotation.x = Math.sin(t * 9.5) * 0.5;
+        ap.legs[1].rotation.x = -Math.sin(t * 9.5) * 0.5;
+      }
+    } else if (em.type === 'highfive') {
+      mesh.position.y = Math.sin(Math.min(1, progress * 1.6) * Math.PI) * 0.7;
+      if (ap.arms && ap.arms.length >= 2) {
+        ap.arms[1].rotation.x = -1.85;
+        ap.arms[1].rotation.z = -0.35;
+      }
+      if (ap.head) ap.head.rotation.x = -0.15;
+    } else if (em.type === 'snowball_throw') {
+      mesh.position.y = Math.sin(progress * Math.PI) * 0.22;
+      if (ap.arms && ap.arms.length >= 2) {
+        ap.arms[1].rotation.x = -2.1 + progress * 2.7;
+        ap.arms[1].rotation.z = -0.25;
+      }
+    } else if (em.type === 'snowball_hit') {
+      mesh.position.y = Math.abs(Math.sin(t * 10)) * 0.3;
+      if (charRoot) charRoot.rotation.z = Math.sin(t * 24) * 0.24 * (1 - progress);
+      if (ap.arms && ap.arms.length >= 2) {
+        ap.arms[0].rotation.z = 1.2 + Math.sin(t * 14) * 0.3;
+        ap.arms[1].rotation.z = -1.2 - Math.sin(t * 14) * 0.3;
+      }
+    } else if (em.type === 'cheer') {
+      mesh.position.y = Math.abs(Math.sin(t * 7.5)) * 0.52;
+      if (ap.arms && ap.arms.length >= 2) {
+        ap.arms[0].rotation.z = 2.4 + Math.sin(t * 10) * 0.25;
+        ap.arms[1].rotation.z = -2.4 - Math.sin(t * 10) * 0.25;
+      }
+      if (ap.tail) ap.tail.rotation.y = Math.sin(t * 14) * 0.7;
+    }
+    return true;
+  }
+
+  launchSnowball(fromMesh, toMesh, onHit) {
+    if (!fromMesh || !toMesh || !this.scene3D) return;
+    const ball = new THREE.Mesh(
+      new THREE.SphereGeometry(0.28, 12, 12),
+      new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xbae6fd, emissiveIntensity: 0.35, roughness: 0.3 })
+    );
+    const start = fromMesh.position.clone().add(new THREE.Vector3(0, 1.7, 0));
+    const end = toMesh.position.clone().add(new THREE.Vector3(0, 1.6, 0));
+    ball.position.copy(start);
+    this.scene3D.scene.add(ball);
+
+    this.activeSnowballs.push({
+      mesh: ball,
+      start,
+      end,
+      startedAt: performance.now(),
+      duration: 520,
+      onHit
+    });
+  }
+
+  spawnSparkBurst(pos, colorHex = 0xfde047, count = 16) {
+    if (!pos || !this.scene3D) return;
+    const geo = new THREE.SphereGeometry(0.11, 8, 8);
+    const mat = new THREE.MeshBasicMaterial({ color: colorHex });
+    for (let i = 0; i < count; i++) {
+      const m = new THREE.Mesh(geo, mat);
+      m.position.set(pos.x, pos.y + 1.5, pos.z);
+      this.scene3D.scene.add(m);
+      const angle = (i / count) * Math.PI * 2 + Math.random() * 0.4;
+      const speed = 0.05 + Math.random() * 0.08;
+      this.activeSparks.push({
+        mesh: m,
+        vx: Math.cos(angle) * speed,
+        vy: 0.07 + Math.random() * 0.1,
+        vz: Math.sin(angle) * speed,
+        life: 1.0,
+        sharedGeo: i === 0 ? geo : null,
+        sharedMat: i === 0 ? mat : null
+      });
+    }
+  }
+
+  _stepPlayerMotionAndEmote(mesh, targetX, targetZ, moveLerp, walkStep, bobHeight, idlePhase, nowMs) {
+    const dx = targetX - mesh.position.x;
+    const dz = targetZ - mesh.position.z;
+    const dist = Math.hypot(dx, dz);
+    const hasEmote = Boolean(mesh.userData && mesh.userData.emote);
+
+    if (dist > 0.15) {
+      mesh.position.x += dx * moveLerp;
+      mesh.position.z += dz * moveLerp;
+      mesh.rotation.y = Math.atan2(dx, dz);
+
+      mesh.userData.walkPhase += walkStep;
+      const wp = mesh.userData.walkPhase;
+      mesh.position.y = Math.abs(Math.sin(wp)) * bobHeight;
+      this._animateRunning(mesh.userData, wp, true);
+      if (hasEmote) this.updateMeshEmote(mesh, nowMs);
+    } else if (hasEmote) {
+      this.updateMeshEmote(mesh, nowMs);
+    } else {
+      mesh.position.y = 0;
+      this._animateRunning(mesh.userData, idlePhase, false);
+    }
+  }
+
   // Update animated positions in 3D frame loop
   update(delta) {
     const t = Date.now() * 0.001; // seconds for sin/cos
+    const nowMs = performance.now();
 
     // 1. Move remote players towards target positions
     this.remotePlayers.forEach(p => {
       if (!p.mesh) return;
-      const dx = p.targetX - p.mesh.position.x;
-      const dz = p.targetZ - p.mesh.position.z;
-      const dist = Math.hypot(dx, dz);
-
-      if (dist > 0.15) {
-        p.mesh.position.x += dx * 0.08;
-        p.mesh.position.z += dz * 0.08;
-        p.mesh.rotation.y = Math.atan2(dx, dz);
-
-        // Walking bob
-        p.mesh.userData.walkPhase += 0.28;
-        const wp = p.mesh.userData.walkPhase;
-        p.mesh.position.y = Math.abs(Math.sin(wp)) * 0.22;
-
-        // Animate character limbs
-        this._animateRunning(p.mesh.userData, wp, true);
-      } else {
-        p.mesh.position.y = 0;
-        this._animateRunning(p.mesh.userData, t, false);
-      }
+      this._stepPlayerMotionAndEmote(p.mesh, p.targetX, p.targetZ, 0.08, 0.28, 0.22, t, nowMs);
     });
 
     // 2. Move local player avatar if rendered
     if (this.localPlayerMesh) {
-      const dx = this.localPlayerMesh.userData.targetX - this.localPlayerMesh.position.x;
-      const dz = this.localPlayerMesh.userData.targetZ - this.localPlayerMesh.position.z;
-      const dist = Math.hypot(dx, dz);
+      this._stepPlayerMotionAndEmote(
+        this.localPlayerMesh,
+        this.localPlayerMesh.userData.targetX,
+        this.localPlayerMesh.userData.targetZ,
+        0.1,
+        0.3,
+        0.26,
+        t,
+        nowMs
+      );
+    }
 
-      if (dist > 0.15) {
-        this.localPlayerMesh.position.x += dx * 0.1;
-        this.localPlayerMesh.position.z += dz * 0.1;
-        this.localPlayerMesh.rotation.y = Math.atan2(dx, dz);
+    // 3. Flying snowballs
+    for (let i = this.activeSnowballs.length - 1; i >= 0; i--) {
+      const sb = this.activeSnowballs[i];
+      const prog = Math.min(1, (nowMs - sb.startedAt) / sb.duration);
+      sb.mesh.position.lerpVectors(sb.start, sb.end, prog);
+      sb.mesh.position.y += Math.sin(prog * Math.PI) * 2.2;
+      if (prog >= 1) {
+        this.scene3D.scene.remove(sb.mesh);
+        sb.mesh.geometry.dispose();
+        sb.mesh.material.dispose();
+        this.activeSnowballs.splice(i, 1);
+        this.spawnSparkBurst(sb.end.clone().setY(0), 0xffffff, 18);
+        if (typeof sb.onHit === 'function') sb.onHit();
+      }
+    }
 
-        this.localPlayerMesh.userData.walkPhase += 0.3;
-        const wp = this.localPlayerMesh.userData.walkPhase;
-        this.localPlayerMesh.position.y = Math.abs(Math.sin(wp)) * 0.26;
-
-        this._animateRunning(this.localPlayerMesh.userData, wp, true);
-      } else {
-        this.localPlayerMesh.position.y = 0;
-        this._animateRunning(this.localPlayerMesh.userData, t, false);
+    // 4. Spark / snow particles
+    for (let i = this.activeSparks.length - 1; i >= 0; i--) {
+      const sp = this.activeSparks[i];
+      sp.mesh.position.x += sp.vx;
+      sp.mesh.position.y += sp.vy;
+      sp.mesh.position.z += sp.vz;
+      sp.vy -= 0.005;
+      sp.life -= 0.032;
+      const scale = Math.max(0.01, sp.life);
+      sp.mesh.scale.set(scale, scale, scale);
+      if (sp.life <= 0) {
+        this.scene3D.scene.remove(sp.mesh);
+        if (sp.sharedGeo) sp.sharedGeo.dispose();
+        if (sp.sharedMat) sp.sharedMat.dispose();
+        this.activeSparks.splice(i, 1);
       }
     }
   }

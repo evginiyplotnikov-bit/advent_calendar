@@ -14,7 +14,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Comfortaa:wght@600;700&family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   
   <!-- Stylesheet -->
-  <link rel="stylesheet" href="css/style.css?v=20261201i">
+  <link rel="stylesheet" href="css/style.css?v=20261201j">
   
   <!-- Three.js + OrbitControls + Canvas Confetti via CDN -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -64,6 +64,12 @@
         <div class="stat-pill" title="Твої виконані дні">
           <span class="icon">🗓️</span>
           <span id="streak-count">0 / 31</span>
+        </div>
+
+        <div id="countdown-pill" class="stat-pill countdown-pill" title="Скільки часу залишилось до кінця сьогоднішнього дня (00:00 за Києвом)">
+          <span class="icon">⏳</span>
+          <span id="countdown-label">До 00:00:</span>
+          <strong id="countdown-timer">--:--:--</strong>
         </div>
 
         <div class="stat-pill level-badge" title="Твій рівень та досвід">
@@ -120,7 +126,7 @@
     <!-- Bottom Bar -->
     <footer class="bottom-bar">
       <div class="hint-pill interactive-ui">
-        <span>💡 Керування: клікай на сніг, щоб твоє ім'я гуляло містечком! Клікай на коробочки для завдань!</span>
+        <span>💡 Клікай на сніг — щоб гуляти, на коробочки — для завдань, на персонажів — щоб привітатись або потанцювати!</span>
       </div>
 
       <div class="bottom-actions interactive-ui">
@@ -129,6 +135,22 @@
         </button>
       </div>
     </footer>
+
+    <!-- Floating Action Menu when clicking another player or village character -->
+    <div id="player-action-menu" class="player-action-menu interactive-ui" style="display: none;">
+      <div class="pam-header">
+        <span id="pam-player-title">🦊 Персонаж</span>
+        <button id="pam-close-btn" class="pam-close-btn" title="Закрити">&times;</button>
+      </div>
+      <div class="pam-actions-grid">
+        <button class="pam-btn" data-action="wave"><span>👋</span><span>Привітатися</span></button>
+        <button class="pam-btn" data-action="dance"><span>💃</span><span>Танець</span></button>
+        <button class="pam-btn" data-action="highfive"><span>🙌</span><span>Дати п'ять</span></button>
+        <button class="pam-btn" data-action="snowball"><span>❄️</span><span>Сніжка!</span></button>
+        <button class="pam-btn" data-action="cheer"><span>🎉</span><span>Салют</span></button>
+        <button class="pam-btn" data-action="approach"><span>🚶</span><span>Підійти</span></button>
+      </div>
+    </div>
   </div>
 
   <!-- Student Login / Profile Selector Modal -->
@@ -341,6 +363,8 @@
             </div>
             <p class="joke-text" id="modal-joke-text">Жарт...</p>
           </div>
+
+          <div id="modal-day-countdown" class="modal-countdown-bar" style="display: none;"></div>
 
           <!-- Screenshot & Video Proof Upload with Comment -->
           <div id="proof-upload-box" class="proof-box">
@@ -599,11 +623,11 @@
   <div id="toast">✨ Повідомлення</div>
 
   <!-- Scripts -->
-  <script src="js/days-data.js?v=20261201i"></script>
-  <script src="js/audio.js?v=20261201i"></script>
-  <script src="js/scene3d.js?v=20261201i"></script>
-  <script src="js/characters3d.js?v=20261201i"></script>
-  <script src="js/multiplayer.js?v=20261201i"></script>
-  <script src="js/app.js?v=20261201i"></script>
+  <script src="js/days-data.js?v=20261201j"></script>
+  <script src="js/audio.js?v=20261201j"></script>
+  <script src="js/scene3d.js?v=20261201j"></script>
+  <script src="js/characters3d.js?v=20261201j"></script>
+  <script src="js/multiplayer.js?v=20261201j"></script>
+  <script src="js/app.js?v=20261201j"></script>
 </body>
 </html>

@@ -49,11 +49,16 @@ class AdventApp {
       this.openDayModal(day);
     });
 
-    // 2. Setup Terrain Click for Moving Avatar
+    // 2. Setup Terrain Click for Moving Avatar & Player Click for Interactions
+    this.selectedInteractionTarget = null;
     this.scene3D.onTerrainClick = (x, z) => {
+      this.closePlayerActionMenu();
       if (this.multiplayer) {
         this.multiplayer.sendMove(x, z);
       }
+    };
+    this.scene3D.onPlayerClick = (hitPlayer, clientX, clientY) => {
+      this.openPlayerActionMenu(hitPlayer, clientX, clientY);
     };
 
     // 3. Build 2D Grid
@@ -83,8 +88,9 @@ class AdventApp {
       }
     });
 
-    // 7. Update days
+    // 7. Update days & start Kyiv midnight countdown timer
     this.updateAllDaysStatus();
+    this.startCountdownTimer();
   }
 
   fetchServerTime() {
@@ -104,22 +110,34 @@ class AdventApp {
     this.realKyivAdventDay = kyiv.activeAdventDay || 0;
     this.simulatedDay = this.realKyivAdventDay;
     this.updateAllDaysStatus();
+    this.updateCountdownUI();
+  }
+
+  getRealKyivParts() {
+    const nowMs = (this.serverTimeBase && this.clientPerfBase)
+      ? (this.serverTimeBase + (performance.now() - this.clientPerfBase))
+      : Date.now();
+    const currentRealTime = new Date(nowMs);
+    const formatter = new Intl.DateTimeFormat('en-US', {
+      timeZone: 'Europe/Kyiv',
+      year: 'numeric',
+      month: 'numeric',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: 'numeric',
+      second: 'numeric',
+      hourCycle: 'h23'
+    });
+    const parts = formatter.formatToParts(currentRealTime);
+    const p = {};
+    parts.forEach(({ type, value }) => { p[type] = parseInt(value, 10); });
+    if (p.hour === 24) p.hour = 0;
+    return p;
   }
 
   getRealKyivActiveDay() {
     if (this.serverTimeBase && this.clientPerfBase) {
-      const elapsed = performance.now() - this.clientPerfBase;
-      const currentRealTime = new Date(this.serverTimeBase + elapsed);
-      const formatter = new Intl.DateTimeFormat('en-US', {
-        timeZone: 'Europe/Kyiv',
-        year: 'numeric',
-        month: 'numeric',
-        day: 'numeric'
-      });
-      const parts = formatter.formatToParts(currentRealTime);
-      const p = {};
-      parts.forEach(({ type, value }) => { p[type] = parseInt(value, 10); });
-
+      const p = this.getRealKyivParts();
       if (p.year > 2026 || (p.year === 2026 && p.month === 12)) {
         return Math.min(31, Math.max(1, p.day));
       } else if (p.month === 12) {
@@ -128,6 +146,94 @@ class AdventApp {
       return 0; // Not December yet!
     }
     return this.realKyivAdventDay || 0;
+  }
+
+  _formatHMS(totalSeconds) {
+    const s = Math.max(0, Math.floor(totalSeconds));
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    const sec = s % 60;
+    const pad = n => String(n).padStart(2, '0');
+    return `${pad(h)}:${pad(m)}:${pad(sec)}`;
+  }
+
+  startCountdownTimer() {
+    if (this._countdownInterval) clearInterval(this._countdownInterval);
+    this._lastTickAdventDay = this.getRealKyivActiveDay();
+    this.updateCountdownUI();
+    this._countdownInterval = setInterval(() => this.updateCountdownUI(), 1000);
+  }
+
+  updateCountdownUI() {
+    const p = this.getRealKyivParts();
+    const activeDay = (p.year > 2026 || p.month === 12) ? Math.min(31, Math.max(1, p.day)) : 0;
+
+    // Detect Kyiv midnight rollover (00:00) while tab is open
+    if (this.serverTimeBase && this._lastTickAdventDay !== undefined && activeDay !== this._lastTickAdventDay) {
+      this._lastTickAdventDay = activeDay;
+      this.realKyivAdventDay = activeDay;
+      if (!this.teacherMode) this.simulatedDay = activeDay;
+      this.updateAllDaysStatus();
+      this.fetchServerTime();
+      if (this.activeDay && document.getElementById("day-modal")?.classList.contains("active")) {
+        this.openDayModal(this.activeDay);
+      }
+      if (activeDay >= 1) {
+        this.showToast(`🎉 Настав День ${activeDay}! Новий святковий подарунок відкрито!`);
+      }
+    } else if (this.serverTimeBase) {
+      this._lastTickAdventDay = activeDay;
+    }
+
+    const secsElapsedToday = (p.hour % 24) * 3600 + p.minute * 60 + p.second;
+    const secsLeftToday = Math.max(0, 86400 - secsElapsedToday);
+    const formatted = this._formatHMS(secsLeftToday);
+    const isUrgent = activeDay > 0 && secsLeftToday <= 3600;
+
+    const pill = document.getElementById("countdown-pill");
+    const labelEl = document.getElementById("countdown-label");
+    const timerEl = document.getElementById("countdown-timer");
+
+    if (labelEl) {
+      labelEl.textContent = activeDay > 0 ? `День ${activeDay} • ще:` : "До старту:";
+    }
+    if (timerEl) {
+      timerEl.textContent = formatted;
+    }
+    if (pill) {
+      pill.classList.toggle("urgent", isUrgent);
+    }
+
+    const dayModal = document.getElementById("day-modal");
+    if (dayModal && dayModal.classList.contains("active") && this.activeDay) {
+      this.updateModalCountdown(this.activeDay, formatted, activeDay, isUrgent);
+    }
+  }
+
+  updateModalCountdown(day, formattedStr = null, activeDayOverride = null, isUrgentOverride = null) {
+    const bar = document.getElementById("modal-day-countdown");
+    if (!bar) return;
+
+    const p = this.getRealKyivParts();
+    const activeDay = activeDayOverride !== null
+      ? activeDayOverride
+      : ((p.year > 2026 || p.month === 12) ? Math.min(31, Math.max(1, p.day)) : 0);
+    const secsLeft = Math.max(0, 86400 - ((p.hour % 24) * 3600 + p.minute * 60 + p.second));
+    const formatted = formattedStr || this._formatHMS(secsLeft);
+    const isUrgent = isUrgentOverride !== null ? isUrgentOverride : (activeDay > 0 && secsLeft <= 3600);
+
+    const isCompleted = (this.studentProfile.completedDays || []).includes(day);
+    const sub = this.mySubmissions ? this.mySubmissions[day] : null;
+    const isApproved = isCompleted || (sub && sub.status === "approved");
+
+    if (activeDay > 0 && day === activeDay && !isApproved) {
+      bar.style.display = "flex";
+      bar.classList.toggle("urgent", isUrgent);
+      bar.textContent = `⏳ Залишилось до 00:00 (Київ), щоб здати День ${day}: ${formatted}`;
+    } else {
+      bar.style.display = "none";
+      bar.classList.remove("urgent");
+    }
   }
 
   fetchTasks(onDone = null) {
@@ -348,6 +454,10 @@ class AdventApp {
           const icon = msg.mediaType === 'video' ? '🎬 Новий відео-звіт' : '📸 Новий звіт';
           this.showToast(`${icon} від ${msg.studentName} (День ${msg.day})!`);
         }
+      };
+
+      this.multiplayer.onPlayerInteract = (msg) => {
+        this.handlePlayerInteractEvent(msg);
       };
     } else {
       this.multiplayer.updateProfile(this.studentProfile);
@@ -631,6 +741,7 @@ class AdventApp {
     if (isUnlocked) {
       unlockedContent.style.display = "flex";
       lockedContent.style.display = "none";
+      this.updateModalCountdown(day);
 
       // Also sync latest tasks from server in case WebSocket slept on mobile
       this.fetchTasks();
@@ -1345,6 +1456,167 @@ class AdventApp {
           this.openDayModal(this.simulatedDay);
         });
       });
+    }
+
+    // Player Action Menu Controls
+    const pamCloseBtn = document.getElementById("pam-close-btn");
+    if (pamCloseBtn) {
+      pamCloseBtn.addEventListener("click", () => this.closePlayerActionMenu());
+    }
+    document.querySelectorAll("#player-action-menu .pam-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const action = btn.getAttribute("data-action");
+        if (action) this.performPlayerInteraction(action);
+      });
+    });
+  }
+
+  openPlayerActionMenu(hitPlayer, clientX, clientY) {
+    if (!hitPlayer) return;
+    this.selectedInteractionTarget = hitPlayer;
+
+    const menu = document.getElementById("player-action-menu");
+    const titleEl = document.getElementById("pam-player-title");
+    if (!menu || !titleEl) return;
+
+    const tag = hitPlayer.type === "npc"
+      ? `${hitPlayer.avatar || "🎄"} ${hitPlayer.name} (мешканець)`
+      : `${hitPlayer.avatar || "⭐"} ${hitPlayer.name} • ${hitPlayer.completedCount || 0} 🌟`;
+    titleEl.textContent = tag;
+
+    menu.style.display = "block";
+    // Clamp position inside viewport for desktop
+    const menuW = 260;
+    const menuH = 185;
+    const x = Math.min(Math.max(12, clientX + 12), Math.max(12, window.innerWidth - menuW - 12));
+    const y = Math.min(Math.max(70, clientY - 30), Math.max(70, window.innerHeight - menuH - 16));
+    menu.style.left = `${x}px`;
+    menu.style.top = `${y}px`;
+
+    if (window.holidayAudio) window.holidayAudio.playPop();
+  }
+
+  closePlayerActionMenu() {
+    const menu = document.getElementById("player-action-menu");
+    if (menu) menu.style.display = "none";
+    this.selectedInteractionTarget = null;
+  }
+
+  performPlayerInteraction(action) {
+    const target = this.selectedInteractionTarget;
+    if (!target || !this.multiplayer) return;
+
+    const myMesh = this.multiplayer.localPlayerMesh;
+    const targetMesh = target.mesh;
+    this.closePlayerActionMenu();
+
+    if (action === "approach") {
+      if (targetMesh) {
+        const angle = myMesh
+          ? Math.atan2(myMesh.position.z - targetMesh.position.z, myMesh.position.x - targetMesh.position.x)
+          : 0;
+        const destX = targetMesh.position.x + Math.cos(angle) * 2.4;
+        const destZ = targetMesh.position.z + Math.sin(angle) * 2.4;
+        this.multiplayer.sendMove(destX, destZ);
+        this.showToast(`🚶 Йдеш до ${target.name}!`);
+      }
+      return;
+    }
+
+    const isRealRemote = target.type === "player" && !String(target.id).startsWith("sim_") && this.multiplayer.isConnected;
+    if (isRealRemote) {
+      this.multiplayer.sendInteract(target.id, target.name, action);
+    } else {
+      // Local / NPC / offline simulation interaction
+      this.handlePlayerInteractEvent({
+        fromId: this.multiplayer.myId || "me",
+        fromName: this.studentProfile.name || "Ти",
+        fromAvatar: this.studentProfile.avatar || "⭐",
+        targetId: target.id,
+        targetName: target.name,
+        targetMesh,
+        action,
+        isNpcOrSim: true
+      });
+    }
+  }
+
+  handlePlayerInteractEvent(msg) {
+    if (!this.multiplayer || !msg) return;
+    const myId = this.multiplayer.myId || "me";
+    const fromMesh = (msg.fromId === myId || msg.fromId === "me")
+      ? this.multiplayer.localPlayerMesh
+      : (this.multiplayer.remotePlayers.get(msg.fromId)?.mesh || null);
+
+    let toMesh = msg.targetMesh || null;
+    if (!toMesh) {
+      if (msg.targetId === myId) {
+        toMesh = this.multiplayer.localPlayerMesh;
+      } else if (this.multiplayer.remotePlayers.has(msg.targetId)) {
+        toMesh = this.multiplayer.remotePlayers.get(msg.targetId).mesh;
+      } else if (this.scene3D && this.scene3D.villageNPCs) {
+        const npc = this.scene3D.villageNPCs.find(n => n.id === msg.targetId);
+        if (npc) toMesh = npc.group;
+      }
+    }
+
+    if (fromMesh && toMesh && fromMesh !== toMesh) {
+      this.multiplayer.faceEachOther(fromMesh, toMesh);
+    }
+
+    const act = msg.action || "wave";
+    if (act === "wave") {
+      if (fromMesh) this.multiplayer.triggerEmote(fromMesh, "wave", "👋 Привіт!");
+      if (toMesh && toMesh !== fromMesh) {
+        setTimeout(() => {
+          this.multiplayer.triggerEmote(toMesh, "wave", "👋 Вітаю!");
+        }, 280);
+      }
+      if (window.holidayAudio) window.holidayAudio.playPop();
+    } else if (act === "dance") {
+      if (fromMesh) this.multiplayer.triggerEmote(fromMesh, "dance", "💃 Танцюю!");
+      if (toMesh && toMesh !== fromMesh) {
+        this.multiplayer.triggerEmote(toMesh, "dance", "🕺 Танцюємо!");
+      }
+      if (fromMesh) this.multiplayer.spawnSparkBurst(fromMesh.position, 0x38bdf8, 12);
+      if (window.holidayAudio) window.holidayAudio.playSuccess();
+    } else if (act === "highfive") {
+      if (fromMesh) this.multiplayer.triggerEmote(fromMesh, "highfive", "🙌 П'ять!");
+      if (toMesh && toMesh !== fromMesh) {
+        this.multiplayer.triggerEmote(toMesh, "highfive", "🙌 Дай п'ять!");
+        this.multiplayer.spawnSparkBurst(toMesh.position, 0xfde047, 18);
+      }
+      if (window.holidayAudio) window.holidayAudio.playPop();
+    } else if (act === "snowball") {
+      if (fromMesh) this.multiplayer.triggerEmote(fromMesh, "snowball_throw", "❄️ Тримай!");
+      if (fromMesh && toMesh && fromMesh !== toMesh) {
+        this.multiplayer.launchSnowball(fromMesh, toMesh, () => {
+          this.multiplayer.triggerEmote(toMesh, "snowball_hit", "❄️ Бах!");
+          if (window.holidayAudio) window.holidayAudio.playPop();
+        });
+      }
+    } else if (act === "cheer") {
+      if (fromMesh) {
+        this.multiplayer.triggerEmote(fromMesh, "cheer", "🎉 Ура!");
+        this.multiplayer.spawnSparkBurst(fromMesh.position, 0xf472b6, 14);
+      }
+      if (toMesh && toMesh !== fromMesh) {
+        this.multiplayer.triggerEmote(toMesh, "cheer", "⭐ Клас!");
+        this.multiplayer.spawnSparkBurst(toMesh.position, 0x34d399, 16);
+      }
+      if (window.holidayAudio) window.holidayAudio.playSuccess();
+    }
+
+    // Notify local player if someone else interacted with them!
+    if (msg.targetId === myId && msg.fromId !== myId && msg.fromName) {
+      const texts = {
+        wave: `👋 ${msg.fromName} привітався(лася) з тобою!`,
+        dance: `💃 ${msg.fromName} танцює разом із тобою!`,
+        highfive: `🙌 ${msg.fromName} дав(ла) тобі п'ять!`,
+        snowball: `❄️ ${msg.fromName} кинув(ла) у тебе сніжку!`,
+        cheer: `🎉 ${msg.fromName} святкує разом із тобою!`
+      };
+      this.showToast(texts[act] || `✨ ${msg.fromName} взаємодіє з тобою!`);
     }
   }
 

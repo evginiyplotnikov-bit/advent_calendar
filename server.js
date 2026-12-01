@@ -30,6 +30,7 @@ function getKyivRealTime() {
   const parts = formatter.formatToParts(now);
   const p = {};
   parts.forEach(({ type, value }) => { p[type] = parseInt(value, 10); });
+  if (p.hour === 24) p.hour = 0;
 
   // Calculate active day in December advent calendar
   let activeAdventDay = 0;
@@ -438,6 +439,24 @@ function handleClientMessage(client, msg) {
       });
       broadcastRoster();
       break;
+
+    case 'player_interact': {
+      if (!client.joined) return;
+      const allowedActions = new Set(['wave', 'dance', 'highfive', 'snowball', 'cheer']);
+      const action = allowedActions.has(msg.action) ? msg.action : 'wave';
+      const targetId = typeof msg.targetId === 'string' ? msg.targetId.slice(0, 64) : '';
+      const targetClient = Array.from(clients.values()).find(c => c.joined && c.id === targetId);
+      broadcast({
+        type: 'player_interact',
+        fromId: client.id,
+        fromName: client.name,
+        fromAvatar: client.avatar || '⭐',
+        targetId: targetClient ? targetClient.id : targetId,
+        targetName: targetClient ? targetClient.name : (typeof msg.targetName === 'string' ? msg.targetName.slice(0, 40) : ''),
+        action
+      });
+      break;
+    }
   }
 }
 
