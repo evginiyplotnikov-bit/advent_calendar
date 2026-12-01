@@ -330,6 +330,7 @@ class AdventApp {
           }
           this.showToast(`🏆 Адмін підтвердив День ${msg.day}! Нагорода +${msg.xp} XP видана!`);
         } else if (msg.status === "rejected") {
+          this.updateAllDaysStatus();
           this.showToast(`❌ Звіт за День ${msg.day} відхилено: ${msg.rejectReason || "спробуй ще раз"}`);
         }
 
@@ -458,29 +459,47 @@ class AdventApp {
     return day <= this.getRealKyivActiveDay();
   }
 
+  isDayMissed(day) {
+    if (this.teacherMode) return false;
+    const activeReal = this.getRealKyivActiveDay();
+    if (activeReal <= 0 || day >= activeReal) return false;
+    const completedSet = new Set(this.studentProfile.completedDays || []);
+    if (completedSet.has(day)) return false;
+    const sub = this.mySubmissions ? this.mySubmissions[day] : null;
+    if (sub && (sub.status === "approved" || sub.status === "pending")) return false;
+    return true;
+  }
+
   updateAllDaysStatus() {
     const completedSet = new Set(this.studentProfile.completedDays || []);
+    const activeReal = this.getRealKyivActiveDay();
+    const todayNum = this.teacherMode ? this.simulatedDay : activeReal;
 
     for (let day = 1; day <= 31; day++) {
       const unlocked = this.isDayUnlocked(day);
       const completed = completedSet.has(day);
+      const sub = this.mySubmissions ? this.mySubmissions[day] : null;
+      const isPending = Boolean(sub && sub.status === "pending");
+      const missed = this.isDayMissed(day);
 
       if (this.scene3D) {
-        this.scene3D.updateBoxStatus(day, unlocked, completed);
+        this.scene3D.updateBoxStatus(day, unlocked, completed, missed, isPending);
       }
 
       const card = document.getElementById(`grid-card-${day}`);
       if (card) {
-        card.classList.remove("today", "completed", "locked");
-        const sub = this.mySubmissions ? this.mySubmissions[day] : null;
+        card.classList.remove("today", "completed", "locked", "missed");
         if (completed) {
           card.classList.add("completed");
           card.querySelector(".card-status-badge").textContent = "✓";
-        } else if (sub && sub.status === "pending") {
+        } else if (isPending) {
           card.classList.add("today");
           card.querySelector(".card-status-badge").textContent = "⏳";
+        } else if (missed) {
+          card.classList.add("missed");
+          card.querySelector(".card-status-badge").textContent = "⌛";
         } else if (unlocked) {
-          if (day === this.simulatedDay) {
+          if (day === todayNum) {
             card.classList.add("today");
             card.querySelector(".card-status-badge").textContent = "⭐";
           } else {
@@ -635,7 +654,10 @@ class AdventApp {
       if (commentField) commentField.value = "";
 
       const sub = this.mySubmissions[day];
-      completeBtn.classList.remove("is-done", "is-pending");
+      const activeReal = this.getRealKyivActiveDay();
+      const isPastDay = !this.teacherMode && activeReal > 0 && day < activeReal;
+      const isMissed = this.isDayMissed(day);
+      completeBtn.classList.remove("is-done", "is-pending", "is-missed");
 
       if (isCompleted || (sub && sub.status === "approved")) {
         if (pickerArea) pickerArea.style.display = "none";
@@ -648,7 +670,7 @@ class AdventApp {
         completeBtn.classList.add("is-done");
         completeBtn.innerHTML = `<span>✓ Завдання виконано! Нагороду видано</span>`;
       } else if (sub && sub.status === "pending") {
-        if (pickerArea) pickerArea.style.display = "flex";
+        if (pickerArea) pickerArea.style.display = isPastDay ? "none" : "flex";
         if (commentField && sub.comment) commentField.value = sub.comment;
         if (statusBanner) {
           statusBanner.style.display = "block";
@@ -659,6 +681,20 @@ class AdventApp {
         completeBtn.disabled = true;
         completeBtn.classList.add("is-pending");
         completeBtn.innerHTML = `<span>⏳ Очікує перевірки адміна...</span>`;
+      } else if (isMissed) {
+        if (pickerArea) pickerArea.style.display = "none";
+        if (statusBanner) {
+          statusBanner.style.display = "block";
+          statusBanner.className = "proof-status-banner missed";
+          if (sub && sub.status === "rejected") {
+            statusBanner.textContent = `⌛ Час вийшов! День ${day} уже минув (звіт було відхилено: ${sub.rejectReason || "не підійшов"}). За попередні дні здавати вже не можна.`;
+          } else {
+            statusBanner.textContent = `⌛ День ${day} пропущено! Час виконання вже минув — здавати завдання за попередні дні не можна.`;
+          }
+        }
+        completeBtn.disabled = true;
+        completeBtn.classList.add("is-missed");
+        completeBtn.innerHTML = `<span>⌛ День пропущено — здача закрита</span>`;
       } else if (sub && sub.status === "rejected") {
         if (pickerArea) pickerArea.style.display = "flex";
         if (commentField && sub.comment) commentField.value = sub.comment;
@@ -698,6 +734,17 @@ class AdventApp {
   // Submit screenshot/video proof with comment for a day — no instant XP, waits for admin approval
   markDayComplete(day) {
     if (!this.studentProfile.name) return;
+    const activeReal = this.getRealKyivActiveDay();
+    if (activeReal < day) {
+      this.showToast(`🔒 День ${day} ще не настав!`);
+      return;
+    }
+    if (activeReal > day) {
+      this.showToast(`⌛ День ${day} вже минув — пропущені завдання здавати не можна!`);
+      this.updateAllDaysStatus();
+      this.openDayModal(day);
+      return;
+    }
     if (!this.pendingProofDataUrl) {
       this.showToast("📸🎬 Прикріпи фото або відео, щоб надіслати звіт!");
       return;
@@ -755,7 +802,10 @@ class AdventApp {
           this.openDayModal(day);
         } else {
           this.showToast(`❌ Помилка: ${data.error || "Невідома помилка"}`);
-          if (completeBtn) {
+          if (data.missed) {
+            this.updateAllDaysStatus();
+            this.openDayModal(day);
+          } else if (completeBtn) {
             completeBtn.disabled = false;
             completeBtn.innerHTML = `<span>📤 Надіслати звіт ще раз</span>`;
           }
@@ -1421,11 +1471,20 @@ class AdventApp {
       refreshBtn.addEventListener("click", () => this.loadAdminSubmissions());
     }
 
+    // Filter by status / day (including pending from previous days)
+    const filterSelect = document.getElementById("admin-sub-filter");
+    if (filterSelect) {
+      filterSelect.addEventListener("change", () => {
+        this.renderAdminSubmissions(this._adminSubmissions || [], this._adminActiveDay);
+      });
+    }
+
     // Download All Available Media button
     const downloadAllBtn = document.getElementById("admin-download-all-btn");
     if (downloadAllBtn) {
       downloadAllBtn.addEventListener("click", () => {
-        const list = (this._adminSubmissions || []).filter(s => s.hasMedia || s.mediaData || s.imageData);
+        const sourceList = this._filteredAdminSubmissions || this._adminSubmissions || [];
+        const list = sourceList.filter(s => s.hasMedia || s.mediaData || s.imageData);
         if (list.length === 0) {
           this.showToast("Немає медіафайлів для збереження.");
           return;
@@ -1562,7 +1621,7 @@ class AdventApp {
           const content = document.getElementById("admin-panel-content");
           if (loginBox) loginBox.style.display = "none";
           if (content) content.style.display = "flex";
-          this.renderAdminSubmissions(data.submissions || []);
+          this.renderAdminSubmissions(data.submissions || [], data.activeAdventDay);
           this.initTaskEditor();
           this.showToast("🛡️ Вхід в панель вчителя успішний!");
         } else {
@@ -1589,7 +1648,7 @@ class AdventApp {
       .then(r => r.json())
       .then(data => {
         if (data.success) {
-          this.renderAdminSubmissions(data.submissions || []);
+          this.renderAdminSubmissions(data.submissions || [], data.activeAdventDay);
         } else {
           if (data.error && data.error.includes("ПІН")) {
             this.adminPin = "";
@@ -1678,18 +1737,69 @@ class AdventApp {
     this.showToast(`💾 Завантаження звіту за День ${sub.day} (${sub.studentName})...`);
   }
 
-  renderAdminSubmissions(subs) {
+  renderAdminSubmissions(subs, serverActiveDay = null) {
     this._adminSubmissions = subs || [];
+    if (typeof serverActiveDay === "number" && serverActiveDay >= 0) {
+      this._adminActiveDay = serverActiveDay;
+    }
+    const activeDay = Number(
+      typeof serverActiveDay === "number"
+        ? serverActiveDay
+        : (this._adminActiveDay !== undefined ? this._adminActiveDay : this.getRealKyivActiveDay())
+    ) || 0;
+
     const list = document.getElementById("admin-submissions-list");
     const stats = document.getElementById("admin-stats-text");
     const downloadAllBtn = document.getElementById("admin-download-all-btn");
+    const filterSelect = document.getElementById("admin-sub-filter");
     if (!list) return;
 
-    const pendingCount = subs.filter(s => s.status === "pending").length;
-    const downloadableCount = subs.filter(s => s.hasMedia || s.mediaData || s.imageData).length;
+    const pendingCount = this._adminSubmissions.filter(s => s.status === "pending").length;
+    const pastPendingCount = this._adminSubmissions.filter(
+      s => s.status === "pending" && activeDay > 0 && s.day < activeDay
+    ).length;
+
+    let filterVal = filterSelect ? filterSelect.value : "all";
+    if (filterSelect) {
+      const daysWithSubs = Array.from(new Set(this._adminSubmissions.map(s => s.day))).sort((a, b) => a - b);
+      const existingVal = filterVal;
+      filterSelect.innerHTML = `
+        <option value="all">📋 Усі звіти (${this._adminSubmissions.length})</option>
+        <option value="pending">⏳ Очікують перевірки (${pendingCount})</option>
+        <option value="pending_past">📌 За попередні дні очікують (${pastPendingCount})</option>
+      `;
+      daysWithSubs.forEach(d => {
+        const cnt = this._adminSubmissions.filter(s => s.day === d).length;
+        const pend = this._adminSubmissions.filter(s => s.day === d && s.status === "pending").length;
+        const opt = document.createElement("option");
+        opt.value = `day:${d}`;
+        opt.textContent = `📅 День ${d} (${cnt} шт.${pend > 0 ? `, ⏳ ${pend}` : ""})`;
+        filterSelect.appendChild(opt);
+      });
+      if (Array.from(filterSelect.options).some(o => o.value === existingVal)) {
+        filterSelect.value = existingVal;
+      } else {
+        filterVal = "all";
+        filterSelect.value = "all";
+      }
+    }
+
+    let visibleSubs = this._adminSubmissions;
+    if (filterVal === "pending") {
+      visibleSubs = visibleSubs.filter(s => s.status === "pending");
+    } else if (filterVal === "pending_past") {
+      visibleSubs = visibleSubs.filter(s => s.status === "pending" && activeDay > 0 && s.day < activeDay);
+    } else if (filterVal.startsWith("day:")) {
+      const targetDay = parseInt(filterVal.slice(4), 10);
+      visibleSubs = visibleSubs.filter(s => s.day === targetDay);
+    }
+    this._filteredAdminSubmissions = visibleSubs;
+
+    const downloadableCount = visibleSubs.filter(s => s.hasMedia || s.mediaData || s.imageData).length;
 
     if (stats) {
-      stats.textContent = `Очікують перевірки: ${pendingCount} | Всього: ${subs.length}`;
+      const pastNote = pastPendingCount > 0 ? ` (за попередні дні: ${pastPendingCount})` : "";
+      stats.textContent = `Очікують перевірки: ${pendingCount}${pastNote} | Всього: ${this._adminSubmissions.length}`;
     }
     if (downloadAllBtn) {
       if (downloadableCount > 0) {
@@ -1700,13 +1810,18 @@ class AdventApp {
       }
     }
 
-    if (subs.length === 0) {
+    if (this._adminSubmissions.length === 0) {
       list.innerHTML = `<div style="text-align: center; padding: 30px; color: var(--text-muted);">Поки що жоден учень не надіслав звітів. ❄️</div>`;
       return;
     }
 
+    if (visibleSubs.length === 0) {
+      list.innerHTML = `<div style="text-align: center; padding: 30px; color: var(--text-muted);">За цим фільтром звітів немає. ✨</div>`;
+      return;
+    }
+
     list.innerHTML = "";
-    subs.forEach(sub => {
+    visibleSubs.forEach(sub => {
       const card = document.createElement("div");
       card.className = `admin-sub-card status-${sub.status}`;
 
@@ -1716,6 +1831,10 @@ class AdventApp {
       const subMediaType = sub.mediaType || (inlineMedia.startsWith('data:video/') ? 'video' : 'image');
       const hasMedia = Boolean(sub.hasMedia || inlineMedia);
       const subMediaSrc = inlineMedia || (hasMedia ? this.getAdminMediaUrl(sub, false) : '');
+      const isPastPending = sub.status === "pending" && activeDay > 0 && sub.day < activeDay;
+      const pastBadgeHTML = isPastPending
+        ? `<span class="admin-past-badge">📌 З попереднього дня (до 00:00)</span>`
+        : '';
 
       let statusBadge = "";
       if (sub.status === "approved") {
@@ -1751,6 +1870,7 @@ class AdventApp {
           <div class="admin-sub-title">
             <span>${sub.avatar || '⭐'} <strong>${sub.studentName}</strong></span>
             <span style="color: #93c5fd; margin-left: 8px;">День ${sub.day}: "${dayData.title || ''}"</span>
+            ${pastBadgeHTML}
           </div>
           <div class="admin-sub-meta">
             <span>Надіслано: ${dateStr}</span> • <span>Тип: ${mediaLabel}</span> • <span>Нагорода: +${sub.xp || 50} XP</span>

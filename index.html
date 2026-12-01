@@ -14,7 +14,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Comfortaa:wght@600;700&family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   
   <!-- Stylesheet -->
-  <link rel="stylesheet" href="css/style.css?v=20261201f">
+  <link rel="stylesheet" href="css/style.css?v=20261201i">
   
   <!-- Three.js + OrbitControls + Canvas Confetti via CDN -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -505,7 +505,12 @@
           <div id="admin-view-subs" style="display: flex; flex-direction: column; gap: 12px;">
             <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
               <span id="admin-stats-text" style="font-size: 0.88rem; color: #34d399; font-weight: 700;">Очікують: 0</span>
-              <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+              <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+                <select id="admin-sub-filter" class="form-input admin-sub-filter" title="Фільтр звітів за статусом або днем">
+                  <option value="all">📋 Усі звіти</option>
+                  <option value="pending">⏳ Очікують перевірки</option>
+                  <option value="pending_past">📌 За попередні дні (очікують)</option>
+                </select>
                 <button id="admin-download-all-btn" class="btn-icon" style="padding: 6px 14px; display: none; background: rgba(59, 130, 246, 0.22); border-color: rgba(96, 165, 250, 0.5);" title="Завантажити всі доступні фото та відео на комп'ютер">
                   💾 Зберегти всі медіа
                 </button>
@@ -594,11 +599,11 @@
   <div id="toast">✨ Повідомлення</div>
 
   <!-- Scripts -->
-  <script src="js/days-data.js?v=20261201g"></script>
-  <script src="js/audio.js?v=20261201g"></script>
-  <script src="js/scene3d.js?v=20261201g"></script>
-  <script src="js/characters3d.js?v=20261201g"></script>
-  <script src="js/multiplayer.js?v=20261201g"></script>
-  <script src="js/app.js?v=20261201g"></script>
+  <script src="js/days-data.js?v=20261201i"></script>
+  <script src="js/audio.js?v=20261201i"></script>
+  <script src="js/scene3d.js?v=20261201i"></script>
+  <script src="js/characters3d.js?v=20261201i"></script>
+  <script src="js/multiplayer.js?v=20261201i"></script>
+  <script src="js/app.js?v=20261201i"></script>
 </body>
 </html>

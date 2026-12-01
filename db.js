@@ -270,7 +270,11 @@ function getProfiles() {
 function upsertProfile(key, profile) {
   memProfiles[key] = profile;
   writeJsonSafe(PROFILES_FILE, memProfiles);
-  upsertProfileToMongo(profile);
+  return upsertProfileToMongo(profile);
+}
+
+async function upsertProfileAsync(key, profile) {
+  return upsertProfile(key, profile);
 }
 
 function deleteProfile(studentName) {
@@ -303,7 +307,11 @@ function upsertSubmission(sub) {
     memSubmissions.push(sub);
   }
   writeJsonSafe(SUBMISSIONS_FILE, memSubmissions);
-  upsertSubmissionToMongo(sub);
+  return upsertSubmissionToMongo(sub);
+}
+
+async function upsertSubmissionAsync(sub) {
+  return upsertSubmission(sub);
 }
 
 function deleteSubmission(subId) {
@@ -324,8 +332,10 @@ module.exports = {
   saveAllTasks,
   getProfiles,
   upsertProfile,
+  upsertProfileAsync,
   deleteProfile,
   getSubmissions,
   upsertSubmission,
+  upsertSubmissionAsync,
   deleteSubmission
 };

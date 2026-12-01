@@ -1083,7 +1083,7 @@ class AdventScene3D {
     return sprite;
   }
 
-  updateBoxStatus(day, isUnlocked, isCompleted) {
+  updateBoxStatus(day, isUnlocked, isCompleted, isMissed = false, isPending = false) {
     const box = this.boxes.find(b => b.day === day);
     if (!box) return;
 
@@ -1112,6 +1112,38 @@ class AdventScene3D {
 
       box.boxMat.emissive.setHex(0x10b981);
       box.boxMat.emissiveIntensity = 0.35;
+    } else if (isPending) {
+      // Submitted and awaiting admin review
+      ctx.fillStyle = "#d97706";
+      ctx.fill();
+      ctx.lineWidth = 14;
+      ctx.strokeStyle = "#fde68a";
+      ctx.stroke();
+
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 92px 'Montserrat', sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("⏳", 128, 130);
+
+      box.boxMat.emissive.setHex(0xd97706);
+      box.boxMat.emissiveIntensity = 0.25;
+    } else if (isMissed) {
+      // Past day missed — deadline closed
+      ctx.fillStyle = "rgba(69, 10, 10, 0.9)";
+      ctx.fill();
+      ctx.lineWidth = 12;
+      ctx.strokeStyle = "#ef4444";
+      ctx.stroke();
+
+      ctx.fillStyle = "#fca5a5";
+      ctx.font = "bold 100px 'Montserrat', sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(day.toString(), 128, 132);
+
+      box.boxMat.emissive.setHex(0x000000);
+      box.boxMat.emissiveIntensity = 0.0;
     } else if (isUnlocked) {
       // Active / Ready to open
       ctx.fillStyle = "#3b82f6";

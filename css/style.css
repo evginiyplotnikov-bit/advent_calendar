@@ -300,6 +300,12 @@ body {
   filter: grayscale(0.5);
 }
 
+.day-card.missed {
+  opacity: 0.72;
+  border-color: rgba(239, 68, 68, 0.45);
+  background: rgba(127, 29, 29, 0.25);
+}
+
 .card-num {
   font-family: var(--font-heading);
   font-size: 1.8rem;
@@ -1223,6 +1229,12 @@ input:checked + .slider:before {
   color: #fca5a5;
 }
 
+.proof-status-banner.missed {
+  background: rgba(127, 29, 29, 0.35);
+  border: 1px solid rgba(239, 68, 68, 0.45);
+  color: #fecaca;
+}
+
 .proof-picker-area {
   display: flex;
   flex-direction: column;
@@ -1294,6 +1306,35 @@ input:checked + .slider:before {
 .btn-complete.is-pending {
   background: linear-gradient(135deg, #d97706, #f59e0b);
   cursor: default;
+}
+
+.btn-complete.is-missed {
+  background: linear-gradient(135deg, #7f1d1d, #991b1b);
+  border-color: rgba(239, 68, 68, 0.4);
+  color: #fecaca;
+  cursor: not-allowed;
+}
+
+.admin-sub-filter {
+  width: auto !important;
+  min-width: 170px;
+  padding: 6px 10px !important;
+  font-size: 0.82rem !important;
+  background: rgba(15, 23, 42, 0.85) !important;
+  color: #f8fafc !important;
+}
+
+.admin-past-badge {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  background: rgba(245, 158, 11, 0.2);
+  border: 1px solid rgba(245, 158, 11, 0.5);
+  color: #fcd34d;
+  vertical-align: middle;
 }
 
 /* Admin Submissions Panel */

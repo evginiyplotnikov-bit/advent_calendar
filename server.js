@@ -547,7 +547,7 @@ const server = http.createServer((req, res) => {
         req.destroy();
       }
     });
-    req.on('end', () => {
+    req.on('end', async () => {
       if (tooLarge) return;
       try {
         const data = JSON.parse(body);
@@ -589,6 +589,16 @@ const server = http.createServer((req, res) => {
           return;
         }
 
+        if (kyiv.activeAdventDay > day) {
+          res.writeHead(403, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({
+            success: false,
+            missed: true,
+            error: `Час здачі за День ${day} вже минув! Пропущені завдання за попередні дні здавати не можна (зараз ${kyiv.day}.${kyiv.month} за київським часом).`
+          }));
+          return;
+        }
+
         const submission = {
           id: existingIdx !== -1 ? subs[existingIdx].id : ('sub_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6)),
           studentName,
@@ -604,7 +614,7 @@ const server = http.createServer((req, res) => {
           rejectReason: ''
         };
 
-        saveSubmissionItem(submission);
+        await db.upsertSubmissionAsync(submission);
 
         // Notify connected clients (e.g. open Admin panel)
         broadcast({
@@ -687,7 +697,12 @@ const server = http.createServer((req, res) => {
       };
     });
 
-    const jsonBuf = Buffer.from(JSON.stringify({ success: true, submissions: lite }), 'utf-8');
+    const kyiv = getKyivRealTime();
+    const jsonBuf = Buffer.from(JSON.stringify({
+      success: true,
+      activeAdventDay: kyiv.activeAdventDay,
+      submissions: lite
+    }), 'utf-8');
     const acceptEnc = (req.headers['accept-encoding'] || '').toLowerCase();
     if (acceptEnc.includes('gzip') && jsonBuf.length > 512) {
       const gz = zlib.gzipSync(jsonBuf);
@@ -783,7 +798,7 @@ const server = http.createServer((req, res) => {
   if (pathname === '/api/admin/review' && req.method === 'POST') {
     let body = '';
     req.on('data', chunk => (body += chunk));
-    req.on('end', () => {
+    req.on('end', async () => {
       try {
         const data = JSON.parse(body);
         const pin = req.headers['x-admin-pin'] || data.pin || '';
@@ -820,7 +835,7 @@ const server = http.createServer((req, res) => {
           // DELETE SCREENSHOT/VIDEO TO SAVE DISK & MEMORY AFTER APPROVAL
           sub.imageData = null;
           sub.mediaData = null;
-          saveSubmissionItem(sub);
+          await db.upsertSubmissionAsync(sub);
         }
 
         let updatedProfile = null;
@@ -839,7 +854,7 @@ const server = http.createServer((req, res) => {
             prof.xp = (prof.xp || 0) + (sub.xp || 50);
           }
           prof.updatedAt = new Date().toISOString();
-          saveProfileItem(key, prof);
+          await db.upsertProfileAsync(key, prof);
           updatedProfile = prof;
 
           // Update any online WebSocket client for this student
