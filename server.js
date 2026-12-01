@@ -7,6 +7,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const zlib = require('zlib');
 const db = require('./db');
 
 const PORT = process.env.PORT || 8080;
@@ -548,7 +549,6 @@ const server = http.createServer((req, res) => {
           xp,
           mediaType,
           mediaData,
-          imageData: mediaData,
           comment,
           status: 'pending',
           submittedAt: new Date().toISOString(),
@@ -602,7 +602,7 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  // REST API: Admin gets all submissions (requires PIN)
+  // REST API: Admin gets lightweight list of submissions (media loaded lazily via /api/admin/media)
   if (pathname === '/api/admin/submissions' && req.method === 'GET') {
     const pin = req.headers['x-admin-pin'] || urlObj.searchParams.get('pin') || '';
     if (pin !== ADMIN_PIN) {
@@ -620,8 +620,114 @@ const server = http.createServer((req, res) => {
       return new Date(b.submittedAt) - new Date(a.submittedAt);
     });
 
-    res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ success: true, submissions: sorted }));
+    const lite = sorted.map(s => {
+      const rawMedia = s.mediaData || s.imageData || '';
+      const mType = s.mediaType || (rawMedia.startsWith('data:video/') ? 'video' : 'image');
+      return {
+        id: s.id,
+        studentName: s.studentName,
+        avatar: s.avatar,
+        day: s.day,
+        xp: s.xp,
+        mediaType: mType,
+        hasMedia: Boolean(rawMedia),
+        comment: s.comment || '',
+        status: s.status,
+        submittedAt: s.submittedAt,
+        reviewedAt: s.reviewedAt,
+        rejectReason: s.rejectReason || ''
+      };
+    });
+
+    const jsonBuf = Buffer.from(JSON.stringify({ success: true, submissions: lite }), 'utf-8');
+    const acceptEnc = (req.headers['accept-encoding'] || '').toLowerCase();
+    if (acceptEnc.includes('gzip') && jsonBuf.length > 512) {
+      const gz = zlib.gzipSync(jsonBuf);
+      res.writeHead(200, {
+        'Content-Type': 'application/json',
+        'Content-Encoding': 'gzip',
+        'Cache-Control': 'no-store'
+      });
+      res.end(gz);
+    } else {
+      res.writeHead(200, {
+        'Content-Type': 'application/json',
+        'Cache-Control': 'no-store'
+      });
+      res.end(jsonBuf);
+    }
+    return;
+  }
+
+  // REST API: Stream binary photo/video media for a submission (supports HTTP Range for video & direct download)
+  if (pathname === '/api/admin/media' && req.method === 'GET') {
+    const pin = req.headers['x-admin-pin'] || urlObj.searchParams.get('pin') || '';
+    if (pin !== ADMIN_PIN) {
+      res.writeHead(401, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ success: false, error: 'Невірний ПІН-код адміна' }));
+      return;
+    }
+
+    const id = urlObj.searchParams.get('id') || '';
+    const isDownload = urlObj.searchParams.get('download') === '1';
+    const subs = loadSubmissions();
+    const sub = subs.find(s => s.id === id);
+    const rawDataUrl = sub ? (sub.mediaData || sub.imageData || '') : '';
+
+    if (!sub || !rawDataUrl) {
+      res.writeHead(404, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ success: false, error: 'Медіафайл не знайдено' }));
+      return;
+    }
+
+    const commaIdx = rawDataUrl.indexOf(',');
+    if (commaIdx === -1) {
+      res.writeHead(400);
+      res.end('Invalid media');
+      return;
+    }
+
+    const meta = rawDataUrl.slice(5, commaIdx); // e.g. image/jpeg;base64
+    const mimeType = meta.split(';')[0] || 'application/octet-stream';
+    const fileBuf = Buffer.from(rawDataUrl.slice(commaIdx + 1), 'base64');
+
+    const headers = {
+      'Content-Type': mimeType,
+      'Accept-Ranges': 'bytes',
+      'Cache-Control': 'private, max-age=3600'
+    };
+
+    if (isDownload) {
+      const subType = (mimeType.split('/')[1] || '').split('+')[0].toLowerCase();
+      const extMap = { jpeg: 'jpg', quicktime: 'mov', 'x-msvideo': 'avi', 'x-matroska': 'mkv' };
+      const ext = extMap[subType] || subType || (mimeType.startsWith('video/') ? 'mp4' : 'png');
+      const safeName = (sub.studentName || 'Учень').replace(/[\\/:*?"<>|]/g, '_').trim().replace(/\s+/g, '_');
+      const filename = `Звіт_День_${sub.day}_${safeName}.${ext}`;
+      headers['Content-Disposition'] = `attachment; filename*=UTF-8''${encodeURIComponent(filename)}`;
+    }
+
+    const range = req.headers.range;
+    if (range && range.startsWith('bytes=')) {
+      const parts = range.replace(/bytes=/, '').split('-');
+      const start = parseInt(parts[0], 10);
+      const end = parts[1] ? Math.min(parseInt(parts[1], 10), fileBuf.length - 1) : fileBuf.length - 1;
+      if (!isNaN(start) && start >= 0 && start < fileBuf.length && end >= start) {
+        const chunk = fileBuf.subarray(start, end + 1);
+        res.writeHead(206, {
+          ...headers,
+          'Content-Range': `bytes ${start}-${end}/${fileBuf.length}`,
+          'Content-Length': chunk.length
+        });
+        res.end(chunk);
+        return;
+      }
+    }
+
+    res.writeHead(200, {
+      ...headers,
+      'Content-Length': fileBuf.length
+    });
+    res.end(fileBuf);
     return;
   }
 

@@ -725,14 +725,21 @@ class AdventApp {
       comment
     };
 
-    fetch("/api/submissions", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload)
-    })
-      .then(r => r.json())
-      .then(data => {
-        if (data.success) {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", "/api/submissions", true);
+    xhr.setRequestHeader("Content-Type", "application/json");
+
+    xhr.upload.onprogress = (ev) => {
+      if (ev.lengthComputable && completeBtn) {
+        const pct = Math.min(99, Math.round((ev.loaded / ev.total) * 100));
+        completeBtn.innerHTML = `<span>⏳ Надсилаю звіт... ${pct}%</span>`;
+      }
+    };
+
+    xhr.onload = () => {
+      try {
+        const data = JSON.parse(xhr.responseText || "{}");
+        if (xhr.status >= 200 && xhr.status < 300 && data.success) {
           if (data.alreadyApproved) {
             this.showToast(`✅ Вже підтверджено адміном!`);
           } else {
@@ -753,15 +760,25 @@ class AdventApp {
             completeBtn.innerHTML = `<span>📤 Надіслати звіт ще раз</span>`;
           }
         }
-      })
-      .catch(err => {
-        console.error("Submission error:", err);
-        this.showToast("❌ Помилка мережі. Спробуй ще раз.");
+      } catch (e) {
+        this.showToast("❌ Помилка відповіді сервера.");
         if (completeBtn) {
           completeBtn.disabled = false;
           completeBtn.innerHTML = `<span>📤 Надіслати звіт ще раз</span>`;
         }
-      });
+      }
+    };
+
+    xhr.onerror = () => {
+      console.error("Submission upload network error");
+      this.showToast("❌ Помилка мережі. Спробуй ще раз.");
+      if (completeBtn) {
+        completeBtn.disabled = false;
+        completeBtn.innerHTML = `<span>📤 Надіслати звіт ще раз</span>`;
+      }
+    };
+
+    xhr.send(JSON.stringify(payload));
   }
 
   // Fetch my own submissions statuses from server
@@ -1028,7 +1045,7 @@ class AdventApp {
       });
     }
 
-    // Proof File Upload (Screenshot or Video)
+    // Proof File Upload (Screenshot or Video) with automatic photo compression
     const proofInput = document.getElementById("modal-proof-input");
     if (proofInput) {
       proofInput.addEventListener("change", (e) => {
@@ -1044,17 +1061,16 @@ class AdventApp {
           return;
         }
 
-        const maxSize = isVideo ? 25 * 1024 * 1024 : 5 * 1024 * 1024;
-        const maxLabel = isVideo ? "25 МБ" : "5 МБ";
+        const maxSize = isVideo ? 25 * 1024 * 1024 : 15 * 1024 * 1024;
+        const maxLabel = isVideo ? "25 МБ" : "15 МБ";
         if (file.size > maxSize) {
           this.showToast(`📏 Файл завеликий! Макс ${maxLabel}.`);
           proofInput.value = "";
           return;
         }
 
-        const reader = new FileReader();
-        reader.onload = (ev) => {
-          this.pendingProofDataUrl = ev.target.result;
+        const applyLoadedMedia = (dataUrl) => {
+          this.pendingProofDataUrl = dataUrl;
           this.pendingProofType = isVideo ? 'video' : 'image';
 
           const previewWrap = document.getElementById("proof-preview-wrap");
@@ -1077,6 +1093,44 @@ class AdventApp {
             btn.innerHTML = isVideo
               ? `<span>📤 Надіслати відео-звіт адміну</span>`
               : `<span>📤 Надіслати фото-звіт адміну</span>`;
+          }
+        };
+
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const rawUrl = ev.target.result;
+          // Compress non-GIF photos so uploads & admin previews load instantaneously
+          if (isImage && file.type !== "image/gif") {
+            const img = new Image();
+            img.onload = () => {
+              const maxDim = 1280;
+              let w = img.width;
+              let h = img.height;
+              if (w > maxDim || h > maxDim) {
+                if (w >= h) {
+                  h = Math.round((h * maxDim) / w);
+                  w = maxDim;
+                } else {
+                  w = Math.round((w * maxDim) / h);
+                  h = maxDim;
+                }
+              }
+              try {
+                const canvas = document.createElement("canvas");
+                canvas.width = w;
+                canvas.height = h;
+                const ctx = canvas.getContext("2d");
+                ctx.drawImage(img, 0, 0, w, h);
+                const compressed = canvas.toDataURL("image/jpeg", 0.80);
+                applyLoadedMedia(compressed.length < rawUrl.length ? compressed : rawUrl);
+              } catch (err) {
+                applyLoadedMedia(rawUrl);
+              }
+            };
+            img.onerror = () => applyLoadedMedia(rawUrl);
+            img.src = rawUrl;
+          } else {
+            applyLoadedMedia(rawUrl);
           }
         };
         reader.readAsDataURL(file);
@@ -1360,16 +1414,14 @@ class AdventApp {
     const downloadAllBtn = document.getElementById("admin-download-all-btn");
     if (downloadAllBtn) {
       downloadAllBtn.addEventListener("click", () => {
-        const list = (this._adminSubmissions || []).filter(s => s.mediaData || s.imageData);
+        const list = (this._adminSubmissions || []).filter(s => s.hasMedia || s.mediaData || s.imageData);
         if (list.length === 0) {
           this.showToast("Немає медіафайлів для збереження.");
           return;
         }
         list.forEach((sub, idx) => {
-          const dataUrl = sub.mediaData || sub.imageData;
-          const mType = sub.mediaType || (dataUrl.startsWith("data:video/") ? "video" : "image");
           setTimeout(() => {
-            this.downloadMediaDataUrl(dataUrl, sub.studentName, sub.day, mType);
+            this.downloadAdminSubmissionMedia(sub);
           }, idx * 280);
         });
         this.showToast(`💾 Завантаження ${list.length} файл(ів) розпочато!`);
@@ -1423,9 +1475,13 @@ class AdventApp {
     if (lightboxDownload) {
       lightboxDownload.addEventListener("click", (e) => {
         e.stopPropagation();
-        if (this._lightboxMedia && this._lightboxMedia.dataUrl) {
-          const { dataUrl, studentName, day, mediaType } = this._lightboxMedia;
-          this.downloadMediaDataUrl(dataUrl, studentName, day, mediaType);
+        if (this._lightboxMedia) {
+          if (this._lightboxMedia.sub) {
+            this.downloadAdminSubmissionMedia(this._lightboxMedia.sub);
+          } else if (this._lightboxMedia.dataUrl) {
+            const { dataUrl, studentName, day, mediaType } = this._lightboxMedia;
+            this.downloadMediaDataUrl(dataUrl, studentName, day, mediaType);
+          }
         }
       });
     }
@@ -1568,6 +1624,32 @@ class AdventApp {
       });
   }
 
+  getAdminMediaUrl(sub, download = false) {
+    if (!sub || !sub.id || !this.adminPin) return "";
+    const stamp = encodeURIComponent(sub.submittedAt || "");
+    const base = `/api/admin/media?id=${encodeURIComponent(sub.id)}&pin=${encodeURIComponent(this.adminPin)}&t=${stamp}`;
+    return download ? `${base}&download=1` : base;
+  }
+
+  downloadAdminSubmissionMedia(sub) {
+    if (!sub) return;
+    if (sub.mediaData || sub.imageData) {
+      const dUrl = sub.mediaData || sub.imageData;
+      const mType = sub.mediaType || (dUrl.startsWith("data:video/") ? "video" : "image");
+      this.downloadMediaDataUrl(dUrl, sub.studentName, sub.day, mType);
+      return;
+    }
+    const url = this.getAdminMediaUrl(sub, true);
+    if (!url) return;
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    this.showToast(`💾 Завантаження звіту за День ${sub.day} (${sub.studentName})...`);
+  }
+
   renderAdminSubmissions(subs) {
     this._adminSubmissions = subs || [];
     const list = document.getElementById("admin-submissions-list");
@@ -1576,7 +1658,7 @@ class AdventApp {
     if (!list) return;
 
     const pendingCount = subs.filter(s => s.status === "pending").length;
-    const downloadableCount = subs.filter(s => s.mediaData || s.imageData).length;
+    const downloadableCount = subs.filter(s => s.hasMedia || s.mediaData || s.imageData).length;
 
     if (stats) {
       stats.textContent = `Очікують перевірки: ${pendingCount} | Всього: ${subs.length}`;
@@ -1602,8 +1684,10 @@ class AdventApp {
 
       const dateStr = sub.submittedAt ? new Date(sub.submittedAt).toLocaleTimeString("uk-UA", { hour: "2-digit", minute: "2-digit", day: "numeric", month: "short" }) : "";
       const dayData = (window.ADVENT_DAYS || []).find(d => d.day === sub.day) || {};
-      const subMediaType = sub.mediaType || (sub.imageData && sub.imageData.startsWith('data:video/') ? 'video' : 'image');
-      const subMediaData = sub.mediaData || sub.imageData || '';
+      const inlineMedia = sub.mediaData || sub.imageData || '';
+      const subMediaType = sub.mediaType || (inlineMedia.startsWith('data:video/') ? 'video' : 'image');
+      const hasMedia = Boolean(sub.hasMedia || inlineMedia);
+      const subMediaSrc = inlineMedia || (hasMedia ? this.getAdminMediaUrl(sub, false) : '');
 
       let statusBadge = "";
       if (sub.status === "approved") {
@@ -1621,15 +1705,15 @@ class AdventApp {
       const mediaLabel = subMediaType === 'video' ? '🎬 Відео' : '📸 Фото';
 
       let thumbHTML;
-      if (!subMediaData) {
+      if (!hasMedia) {
         thumbHTML = `<div class="admin-sub-thumb-empty" title="Файл видалено після підтвердження для економії пам'яті">✅<br>Медіа<br>видалено</div>`;
       } else if (subMediaType === 'video') {
-        thumbHTML = `<video src="${subMediaData}" class="admin-sub-thumb" muted title="Натисни для перегляду"></video>`;
+        thumbHTML = `<video src="${subMediaSrc}" preload="metadata" class="admin-sub-thumb" muted title="Натисни для перегляду"></video>`;
       } else {
-        thumbHTML = `<img src="${subMediaData}" class="admin-sub-thumb" alt="Скріншот" title="Натисни для збільшення">`;
+        thumbHTML = `<img src="${subMediaSrc}" loading="lazy" decoding="async" class="admin-sub-thumb" alt="Скріншот" title="Натисни для збільшення">`;
       }
 
-      const downloadBtnHTML = subMediaData
+      const downloadBtnHTML = hasMedia
         ? `<button class="btn-admin-download" data-id="${sub.id}" title="Завантажити на пристрій">💾 Зберегти ${subMediaType === 'video' ? 'відео' : 'фото'}</button>`
         : '';
 
@@ -1655,7 +1739,7 @@ class AdventApp {
 
       // Click thumb -> lightbox (supports both image and video)
       const thumb = card.querySelector(".admin-sub-thumb");
-      if (thumb && subMediaData) {
+      if (thumb && hasMedia) {
         thumb.addEventListener("click", () => {
           const lb = document.getElementById("image-lightbox");
           const lbImg = document.getElementById("lightbox-img");
@@ -1663,7 +1747,8 @@ class AdventApp {
           if (!lb) return;
 
           this._lightboxMedia = {
-            dataUrl: subMediaData,
+            sub,
+            dataUrl: inlineMedia || null,
             studentName: sub.studentName,
             day: sub.day,
             mediaType: subMediaType
@@ -1671,11 +1756,11 @@ class AdventApp {
 
           if (subMediaType === 'video' && lbVid) {
             if (lbImg) { lbImg.src = ""; lbImg.style.display = "none"; }
-            lbVid.src = subMediaData;
+            lbVid.src = subMediaSrc;
             lbVid.style.display = "block";
           } else if (lbImg) {
             if (lbVid) { lbVid.pause(); lbVid.src = ""; lbVid.style.display = "none"; }
-            lbImg.src = subMediaData;
+            lbImg.src = subMediaSrc;
             lbImg.style.display = "block";
           }
           lb.classList.add("active");
@@ -1684,9 +1769,9 @@ class AdventApp {
 
       // Download single photo/video
       const dlBtn = card.querySelector(".btn-admin-download");
-      if (dlBtn && subMediaData) {
+      if (dlBtn && hasMedia) {
         dlBtn.addEventListener("click", () => {
-          this.downloadMediaDataUrl(subMediaData, sub.studentName, sub.day, subMediaType);
+          this.downloadAdminSubmissionMedia(sub);
         });
       }
 
