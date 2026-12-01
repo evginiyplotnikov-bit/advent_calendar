@@ -218,18 +218,26 @@ class AdventApp {
     }
 
     // Also fetch from server API if online, and auto-restore if Render slept & reset its disk
-    fetch(`/api/profile?name=${encodeURIComponent(this.studentProfile.name)}`)
+    fetch(`/api/profile?name=${encodeURIComponent(this.studentProfile.name)}&_=${Date.now()}`, { cache: 'no-store' })
       .then(res => res.json())
       .then(data => {
         if (data && data.profile) {
           const serverDays = data.profile.completedDays || [];
           const localDays = this.studentProfile.completedDays || [];
-          const merged = Array.from(new Set([...localDays, ...serverDays]));
+          const merged = Array.from(new Set([...localDays, ...serverDays])).sort((a, b) => a - b);
           const maxXp = Math.max(this.studentProfile.xp || 0, data.profile.xp || 0);
 
           const serverNeedsUpdate = merged.length > serverDays.length || maxXp > (data.profile.xp || 0);
           this.studentProfile.completedDays = merged;
           this.studentProfile.xp = maxXp;
+          if (!overrides) {
+            if (data.profile.avatar) this.studentProfile.avatar = data.profile.avatar;
+            if (data.profile.color) this.studentProfile.color = data.profile.color;
+            if (data.profile.hat) this.studentProfile.hat = data.profile.hat;
+            if (data.profile.outfit) this.studentProfile.outfit = data.profile.outfit;
+            if (data.profile.pants) this.studentProfile.pants = data.profile.pants;
+            if (this.multiplayer) this.multiplayer.updateProfile(this.studentProfile);
+          }
           this.saveStudentProfile(serverNeedsUpdate);
           this.updateStatsUI();
           this.updateAllDaysStatus();
@@ -760,14 +768,27 @@ class AdventApp {
   fetchMySubmissions() {
     if (!this.studentProfile.name) return;
     const name = encodeURIComponent(this.studentProfile.name.trim());
-    fetch(`/api/submissions/my?name=${name}`)
+    fetch(`/api/submissions/my?name=${name}&_=${Date.now()}`, { cache: 'no-store' })
       .then(r => r.json())
       .then(data => {
         if (data.success && Array.isArray(data.submissions)) {
           this.mySubmissions = {};
+          let addedDays = false;
+          if (!Array.isArray(this.studentProfile.completedDays)) {
+            this.studentProfile.completedDays = [];
+          }
           data.submissions.forEach(s => {
             this.mySubmissions[s.day] = s;
+            if (s.status === "approved" && !this.studentProfile.completedDays.includes(s.day)) {
+              this.studentProfile.completedDays.push(s.day);
+              addedDays = true;
+            }
           });
+          if (addedDays) {
+            this.studentProfile.completedDays.sort((a, b) => a - b);
+            this.saveStudentProfile(false);
+            this.updateStatsUI();
+          }
           this.updateAllDaysStatus();
         }
       })

@@ -452,8 +452,12 @@ const server = http.createServer((req, res) => {
 
     if (req.method === 'GET') {
       const studentName = (urlObj.searchParams.get('name') || '').trim();
-      const profile = profiles[studentName] || null;
-      res.writeHead(200, { 'Content-Type': 'application/json' });
+      const matchKey = Object.keys(profiles).find(k => k.toLowerCase() === studentName.toLowerCase());
+      const profile = matchKey ? profiles[matchKey] : null;
+      res.writeHead(200, {
+        'Content-Type': 'application/json',
+        'Cache-Control': 'no-store'
+      });
       res.end(JSON.stringify({ success: true, profile }));
       return;
     }
@@ -464,17 +468,34 @@ const server = http.createServer((req, res) => {
       req.on('end', () => {
         try {
           const data = JSON.parse(body);
-          if (data && data.name) {
-            profiles[data.name] = {
-              name: data.name,
-              avatar: data.avatar || '⭐',
-              completedDays: data.completedDays || [],
-              xp: data.xp || 0,
+          const rawName = (data && data.name ? String(data.name) : '').trim().substring(0, 30);
+          if (rawName) {
+            const existingKey = Object.keys(profiles).find(k => k.toLowerCase() === rawName.toLowerCase()) || rawName;
+            const existing = profiles[existingKey] || {};
+            const existingDays = Array.isArray(existing.completedDays) ? existing.completedDays : [];
+            const incomingDays = Array.isArray(data.completedDays) ? data.completedDays : [];
+            const mergedDays = Array.from(new Set([...existingDays, ...incomingDays]))
+              .map(n => parseInt(n, 10))
+              .filter(n => n >= 1 && n <= 31)
+              .sort((a, b) => a - b);
+
+            profiles[existingKey] = {
+              name: rawName || existing.name,
+              avatar: data.avatar || existing.avatar || '⭐',
+              color: data.color || existing.color || '#3b82f6',
+              hat: data.hat || existing.hat || 'santa',
+              outfit: data.outfit || existing.outfit || 'classic',
+              pants: data.pants || existing.pants || 'classic',
+              completedDays: mergedDays,
+              xp: Math.max(Number(existing.xp) || 0, Number(data.xp) || 0),
               updatedAt: new Date().toISOString()
             };
             saveProfiles(profiles);
-            res.writeHead(200, { 'Content-Type': 'application/json' });
-            res.end(JSON.stringify({ success: true, profile: profiles[data.name] }));
+            res.writeHead(200, {
+              'Content-Type': 'application/json',
+              'Cache-Control': 'no-store'
+            });
+            res.end(JSON.stringify({ success: true, profile: profiles[existingKey] }));
           } else {
             res.writeHead(400, { 'Content-Type': 'application/json' });
             res.end(JSON.stringify({ success: false, error: 'Name required' }));
