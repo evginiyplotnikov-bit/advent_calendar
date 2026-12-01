@@ -1327,7 +1327,7 @@ class AdventApp {
     if (!list) return;
     list.innerHTML = `<div style="text-align: center; padding: 20px; color: var(--text-muted);">Завантаження зірочок 6-Л...</div>`;
 
-    fetch('/api/leaderboard')
+    fetch(`/api/leaderboard?_=${Date.now()}`, { cache: 'no-store' })
       .then(res => res.json())
       .then(data => {
         if (data && data.leaderboard && data.leaderboard.length > 0) {
@@ -1336,12 +1336,23 @@ class AdventApp {
             const row = document.createElement("div");
             row.className = "leader-row";
             const medal = index === 0 ? "🥇" : index === 1 ? "🥈" : index === 2 ? "🥉" : `${index + 1}.`;
+            const safeName = (item.name || "Учень").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+            const delBtnHTML = this.adminPin
+              ? `<button class="btn-delete-nick" title="Видалити зайвий нікнейм (адмін)">🗑️</button>`
+              : "";
             row.innerHTML = `
               <div class="leader-rank">${medal}</div>
               <div class="leader-avatar">${item.avatar || "⭐"}</div>
-              <div class="leader-name">${item.name}</div>
+              <div class="leader-name">${safeName}</div>
               <div class="leader-xp">${item.xp || 0} XP</div>
+              ${delBtnHTML}
             `;
+            const delBtn = row.querySelector(".btn-delete-nick");
+            if (delBtn) {
+              delBtn.addEventListener("click", () => {
+                this.deleteStudentNickname(item.name, () => this.renderLeaderboardModal());
+              });
+            }
             list.appendChild(row);
           });
         } else {
@@ -1431,26 +1442,43 @@ class AdventApp {
     // Admin Tabs Switching
     const tabSubs = document.getElementById("admin-tab-subs");
     const tabTasks = document.getElementById("admin-tab-tasks");
+    const tabPlayers = document.getElementById("admin-tab-players");
     const viewSubs = document.getElementById("admin-view-subs");
     const viewTasks = document.getElementById("admin-view-tasks");
+    const viewPlayers = document.getElementById("admin-view-players");
 
-    if (tabSubs && tabTasks) {
+    const activateAdminTab = (which) => {
+      if (tabSubs) tabSubs.classList.toggle("active-tab", which === "subs");
+      if (tabTasks) tabTasks.classList.toggle("active-tab", which === "tasks");
+      if (tabPlayers) tabPlayers.classList.toggle("active-tab", which === "players");
+      if (viewSubs) viewSubs.style.display = which === "subs" ? "flex" : "none";
+      if (viewTasks) viewTasks.style.display = which === "tasks" ? "flex" : "none";
+      if (viewPlayers) viewPlayers.style.display = which === "players" ? "flex" : "none";
+    };
+
+    if (tabSubs) {
       tabSubs.addEventListener("click", () => {
-        tabSubs.classList.add("active-tab");
-        tabTasks.classList.remove("active-tab");
-        if (viewSubs) viewSubs.style.display = "flex";
-        if (viewTasks) viewTasks.style.display = "none";
+        activateAdminTab("subs");
         this.loadAdminSubmissions();
       });
-
+    }
+    if (tabTasks) {
       tabTasks.addEventListener("click", () => {
-        tabTasks.classList.add("active-tab");
-        tabSubs.classList.remove("active-tab");
-        if (viewSubs) viewSubs.style.display = "none";
-        if (viewTasks) viewTasks.style.display = "flex";
+        activateAdminTab("tasks");
         this.initTaskEditor();
         this.fetchTasks(() => this.initTaskEditor());
       });
+    }
+    if (tabPlayers) {
+      tabPlayers.addEventListener("click", () => {
+        activateAdminTab("players");
+        this.loadAdminPlayers();
+      });
+    }
+
+    const playersRefreshBtn = document.getElementById("admin-players-refresh-btn");
+    if (playersRefreshBtn) {
+      playersRefreshBtn.addEventListener("click", () => this.loadAdminPlayers());
     }
 
     const saveTaskBtn = document.getElementById("admin-task-save-btn");
@@ -1815,11 +1843,98 @@ class AdventApp {
           if (action === "approve") {
             this.showToast(`🎉 Завдання схвалено! Нагороду видано учню ${data.submission.studentName}!`);
           } else {
-            this.showToast(`❌ Заявку відхилено.`);
+            this.showToast(`🗑️ Звіт відхилено та прибрано зі списку.`);
           }
           this.loadAdminSubmissions();
         } else {
           this.showToast(`Помилка: ${data.error || "Не вдалося виконати дію"}`);
+        }
+      })
+      .catch(() => {
+        this.showToast("Помилка зв'язку з сервером.");
+      });
+  }
+
+  loadAdminPlayers() {
+    const list = document.getElementById("admin-players-list");
+    if (list) {
+      list.innerHTML = `<div style="text-align: center; padding: 20px; color: var(--text-muted);">Завантаження списку учнів...</div>`;
+    }
+
+    fetch(`/api/leaderboard?_=${Date.now()}`, { cache: "no-store" })
+      .then(r => r.json())
+      .then(data => {
+        if (data && data.success) {
+          this.renderAdminPlayers(data.leaderboard || []);
+        }
+      })
+      .catch(() => {
+        if (list) list.innerHTML = `<div style="text-align: center; color: #f87171;">Помилка завантаження списку.</div>`;
+      });
+  }
+
+  renderAdminPlayers(players) {
+    const list = document.getElementById("admin-players-list");
+    const stats = document.getElementById("admin-players-stats");
+    if (!list) return;
+
+    if (stats) {
+      stats.textContent = `Усього в рейтингу: ${players.length}`;
+    }
+
+    if (players.length === 0) {
+      list.innerHTML = `<div style="text-align: center; padding: 28px; color: var(--text-muted);">Поки що у рейтингу немає жодного учня. ❄️</div>`;
+      return;
+    }
+
+    list.innerHTML = "";
+    players.forEach((p, idx) => {
+      const row = document.createElement("div");
+      row.className = "leader-row";
+      const daysCount = Array.isArray(p.completedDays) ? p.completedDays.length : 0;
+      const safeName = (p.name || "Учень").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      row.innerHTML = `
+        <div class="leader-rank">${idx + 1}.</div>
+        <div class="leader-avatar">${p.avatar || "⭐"}</div>
+        <div class="leader-name">
+          <div>${safeName}</div>
+          <div style="font-size: 0.74rem; color: var(--text-muted);">Виконано днів: ${daysCount} / 31</div>
+        </div>
+        <div class="leader-xp">${p.xp || 0} XP</div>
+        <button class="btn-delete-nick" title="Видалити нікнейм із рейтингу">🗑️ Видалити</button>
+      `;
+      const delBtn = row.querySelector(".btn-delete-nick");
+      if (delBtn) {
+        delBtn.addEventListener("click", () => {
+          this.deleteStudentNickname(p.name, () => {
+            this.loadAdminPlayers();
+            this.loadAdminSubmissions();
+          });
+        });
+      }
+      list.appendChild(row);
+    });
+  }
+
+  deleteStudentNickname(name, onSuccess = null) {
+    if (!this.adminPin || !name) return;
+    if (!confirm(`Видалити нікнейм "${name}" з рейтингу класу?`)) return;
+
+    fetch("/api/admin/delete-profile", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        pin: this.adminPin,
+        name
+      })
+    })
+      .then(r => r.json())
+      .then(data => {
+        if (data.success) {
+          this.showToast(`🗑️ Нікнейм "${name}" видалено з рейтингу!`);
+          if (typeof onSuccess === "function") onSuccess(data.leaderboard || []);
+        } else {
+          this.showToast(`Помилка: ${data.error || "Не вдалося видалити"}`);
         }
       })
       .catch(() => {

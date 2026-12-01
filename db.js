@@ -127,12 +127,18 @@ async function init(defaultTasksLoader) {
       }
     }
 
-    // Load or seed submissions (reassembling chunked videos if any)
+    // Load or seed submissions (reassembling chunked videos if any, dropping legacy rejected ones)
     const subsCol = mongoDb.collection('submissions');
     const chunksCol = mongoDb.collection('submission_chunks');
     const dbSubs = await subsCol.find({}, { projection: { _id: 0 } }).toArray();
     if (dbSubs.length > 0) {
+      const activeSubs = [];
       for (const s of dbSubs) {
+        if (s.status === 'rejected') {
+          await subsCol.deleteOne({ _id: s.id });
+          await chunksCol.deleteMany({ subId: s.id });
+          continue;
+        }
         if (s.chunkCount && s.chunkCount > 0) {
           const chunks = await chunksCol.find({ subId: s.id }).sort({ idx: 1 }).toArray();
           const fullMedia = chunks.map(c => c.data).join('');
@@ -140,10 +146,13 @@ async function init(defaultTasksLoader) {
           s.imageData = fullMedia || null;
           delete s.chunkCount;
         }
+        activeSubs.push(s);
       }
-      memSubmissions = dbSubs;
+      memSubmissions = activeSubs;
       writeJsonSafe(SUBMISSIONS_FILE, memSubmissions);
     } else if (memSubmissions.length > 0) {
+      memSubmissions = memSubmissions.filter(s => s.status !== 'rejected');
+      writeJsonSafe(SUBMISSIONS_FILE, memSubmissions);
       for (const s of memSubmissions) {
         await upsertSubmissionToMongo(s);
       }
@@ -220,6 +229,26 @@ async function upsertSubmissionToMongo(sub) {
   }
 }
 
+async function deleteProfileFromMongo(studentName) {
+  if (!mongoConnected || !mongoDb || !studentName) return;
+  try {
+    const normId = studentName.trim().toLowerCase();
+    await mongoDb.collection('profiles').deleteOne({ _id: normId });
+  } catch (err) {
+    console.error('MongoDB deleteProfile error:', err.message);
+  }
+}
+
+async function deleteSubmissionFromMongo(subId) {
+  if (!mongoConnected || !mongoDb || !subId) return;
+  try {
+    await mongoDb.collection('submissions').deleteOne({ _id: subId });
+    await mongoDb.collection('submission_chunks').deleteMany({ subId });
+  } catch (err) {
+    console.error('MongoDB deleteSubmission error:', err.message);
+  }
+}
+
 function isMongoConnected() {
   return mongoConnected;
 }
@@ -244,6 +273,24 @@ function upsertProfile(key, profile) {
   upsertProfileToMongo(profile);
 }
 
+function deleteProfile(studentName) {
+  if (!studentName) return false;
+  const target = studentName.trim().toLowerCase();
+  let removed = false;
+  for (const k of Object.keys(memProfiles)) {
+    const pName = (memProfiles[k] && memProfiles[k].name ? memProfiles[k].name : k).trim().toLowerCase();
+    if (k.trim().toLowerCase() === target || pName === target) {
+      delete memProfiles[k];
+      removed = true;
+    }
+  }
+  if (removed) {
+    writeJsonSafe(PROFILES_FILE, memProfiles);
+    deleteProfileFromMongo(studentName);
+  }
+  return removed;
+}
+
 function getSubmissions() {
   return memSubmissions;
 }
@@ -259,6 +306,17 @@ function upsertSubmission(sub) {
   upsertSubmissionToMongo(sub);
 }
 
+function deleteSubmission(subId) {
+  const before = memSubmissions.length;
+  memSubmissions = memSubmissions.filter(s => s.id !== subId);
+  if (memSubmissions.length !== before) {
+    writeJsonSafe(SUBMISSIONS_FILE, memSubmissions);
+    deleteSubmissionFromMongo(subId);
+    return true;
+  }
+  return false;
+}
+
 module.exports = {
   init,
   isMongoConnected,
@@ -266,6 +324,8 @@ module.exports = {
   saveAllTasks,
   getProfiles,
   upsertProfile,
+  deleteProfile,
   getSubmissions,
-  upsertSubmission
+  upsertSubmission,
+  deleteSubmission
 };

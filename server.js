@@ -480,7 +480,10 @@ const server = http.createServer((req, res) => {
   if (pathname === '/api/leaderboard') {
     const profiles = loadProfiles();
     const list = Object.values(profiles).sort((a, b) => (b.xp || 0) - (a.xp || 0));
-    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.writeHead(200, {
+      'Content-Type': 'application/json',
+      'Cache-Control': 'no-store'
+    });
     res.end(JSON.stringify({ success: true, leaderboard: list }));
     return;
   }
@@ -611,8 +614,8 @@ const server = http.createServer((req, res) => {
       return;
     }
 
-    const subs = loadSubmissions();
-    const order = { pending: 0, rejected: 1, approved: 2 };
+    const subs = loadSubmissions().filter(s => s.status !== 'rejected');
+    const order = { pending: 0, approved: 1 };
     const sorted = subs.slice().sort((a, b) => {
       const oa = order[a.status] ?? 9;
       const ob = order[b.status] ?? 9;
@@ -763,13 +766,17 @@ const server = http.createServer((req, res) => {
         const wasApproved = sub.status === 'approved';
         sub.status = action === 'approve' ? 'approved' : 'rejected';
         sub.reviewedAt = new Date().toISOString();
-        sub.rejectReason = action === 'reject' ? (reason || 'Скрін не підійшов, спробуй ще раз') : '';
-        if (action === 'approve') {
+        sub.rejectReason = action === 'reject' ? (reason || 'Звіт не підійшов, спробуй ще раз') : '';
+
+        if (action === 'reject') {
+          // Completely remove rejected report so it disappears from admin list & frees storage
+          db.deleteSubmission(sub.id);
+        } else {
           // DELETE SCREENSHOT/VIDEO TO SAVE DISK & MEMORY AFTER APPROVAL
           sub.imageData = null;
           sub.mediaData = null;
+          saveSubmissionItem(sub);
         }
-        saveSubmissionItem(sub);
 
         let updatedProfile = null;
         if (action === 'approve' && !wasApproved) {
@@ -824,6 +831,51 @@ const server = http.createServer((req, res) => {
           submission: { ...sub, mediaData: undefined, imageData: undefined },
           profile: updatedProfile
         }));
+      } catch (err) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: false, error: 'Invalid JSON' }));
+      }
+    });
+    return;
+  }
+
+  // REST API: Admin deletes an accidental/extra student nickname from leaderboard
+  if (pathname === '/api/admin/delete-profile' && req.method === 'POST') {
+    let body = '';
+    req.on('data', chunk => (body += chunk));
+    req.on('end', () => {
+      try {
+        const data = JSON.parse(body);
+        const pin = req.headers['x-admin-pin'] || data.pin || '';
+        if (pin !== ADMIN_PIN) {
+          res.writeHead(401, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ success: false, error: 'Невірний ПІН-код адміна' }));
+          return;
+        }
+
+        const targetName = (data.name || '').trim();
+        if (!targetName) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ success: false, error: 'Не вказано імʼя' }));
+          return;
+        }
+
+        const deleted = db.deleteProfile(targetName);
+        // Also remove any submissions belonging to that deleted accidental nickname
+        const matchingSubs = loadSubmissions().filter(
+          s => (s.studentName || '').trim().toLowerCase() === targetName.toLowerCase()
+        );
+        for (const s of matchingSubs) {
+          db.deleteSubmission(s.id);
+        }
+
+        const profiles = loadProfiles();
+        const leaderboard = Object.values(profiles).sort((a, b) => (b.xp || 0) - (a.xp || 0));
+        res.writeHead(200, {
+          'Content-Type': 'application/json',
+          'Cache-Control': 'no-store'
+        });
+        res.end(JSON.stringify({ success: true, deleted, leaderboard }));
       } catch (err) {
         res.writeHead(400, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ success: false, error: 'Invalid JSON' }));

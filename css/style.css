@@ -1070,6 +1070,25 @@ input:checked + .slider:before {
   color: #34d399;
 }
 
+.btn-delete-nick {
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(239, 68, 68, 0.45);
+  background: rgba(239, 68, 68, 0.18);
+  color: #fca5a5;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+
+.btn-delete-nick:hover {
+  background: rgba(239, 68, 68, 0.45);
+  color: #fff;
+  transform: scale(1.04);
+}
+
 
 /* ===== Camera Arrow Controls ===== */
 .camera-controls {

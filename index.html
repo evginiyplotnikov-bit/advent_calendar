@@ -14,7 +14,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Comfortaa:wght@600;700&family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   
   <!-- Stylesheet -->
-  <link rel="stylesheet" href="css/style.css?v=20261201e">
+  <link rel="stylesheet" href="css/style.css?v=20261201f">
   
   <!-- Three.js + OrbitControls + Canvas Confetti via CDN -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -496,6 +496,9 @@
             <button id="admin-tab-tasks" class="btn-icon" style="padding: 8px 16px; border-radius: 10px;">
               ✏️ Редагувати завдання (31 день)
             </button>
+            <button id="admin-tab-players" class="btn-icon" style="padding: 8px 16px; border-radius: 10px;">
+              👥 Рейтинг / Нікнейми
+            </button>
           </div>
 
           <!-- Tab 1: Submissions Review -->
@@ -562,6 +565,18 @@
               </button>
             </div>
           </div>
+
+          <!-- Tab 3: Manage Players / Leaderboard Nicknames -->
+          <div id="admin-view-players" style="display: none; flex-direction: column; gap: 12px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+              <span id="admin-players-stats" style="font-size: 0.88rem; color: #fbbf24; font-weight: 700;">Усього в рейтингу: 0</span>
+              <button id="admin-players-refresh-btn" class="btn-icon" style="padding: 6px 14px;">🔄 Оновити</button>
+            </div>
+            <p style="font-size: 0.82rem; color: var(--text-muted); margin: 0;">
+              Тут можна видалити випадково створені або зайві нікнейми з рейтингу класу:
+            </p>
+            <div id="admin-players-list" class="admin-submissions-list"></div>
+          </div>
         </div>
       </div>
     </div>
@@ -579,11 +594,11 @@
   <div id="toast">✨ Повідомлення</div>
 
   <!-- Scripts -->
-  <script src="js/days-data.js?v=20261201e"></script>
-  <script src="js/audio.js?v=20261201e"></script>
-  <script src="js/scene3d.js?v=20261201e"></script>
-  <script src="js/characters3d.js?v=20261201e"></script>
-  <script src="js/multiplayer.js?v=20261201e"></script>
-  <script src="js/app.js?v=20261201e"></script>
+  <script src="js/days-data.js?v=20261201f"></script>
+  <script src="js/audio.js?v=20261201f"></script>
+  <script src="js/scene3d.js?v=20261201f"></script>
+  <script src="js/characters3d.js?v=20261201f"></script>
+  <script src="js/multiplayer.js?v=20261201f"></script>
+  <script src="js/app.js?v=20261201f"></script>
 </body>
 </html>
