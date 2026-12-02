@@ -104,6 +104,7 @@ class AdventScene3D {
     this.createWinterVillage();
     this.createAmusementPark(0, 154);
     this.createVillageNPCs();
+    this.createSnowParticles();
 
     // 7. Create 31 Gift Boxes
     this.createGiftBoxes();
@@ -175,12 +176,12 @@ class AdventScene3D {
   }
 
   createSnowTerrain() {
-    // Huge expanded round evening park & town lawn (snow removed per user request)
+    // Huge expanded round snow world (amusement park has its own snow-free paved plaza)
     const terrainGeo = new THREE.CylinderGeometry(265, 275, 2, 72);
     const terrainMat = new THREE.MeshStandardMaterial({
-      color: 0x1d4632,
-      roughness: 0.92,
-      metalness: 0.04
+      color: 0xeef5fc,
+      roughness: 0.9,
+      metalness: 0.05
     });
 
     const terrain = new THREE.Mesh(terrainGeo, terrainMat);
@@ -189,8 +190,8 @@ class AdventScene3D {
     this.terrain = terrain;
     this.scene.add(terrain);
 
-    // Decorative green garden hills around expanded edges
-    const hillMat = new THREE.MeshStandardMaterial({ color: 0x24553d, roughness: 0.95 });
+    // Decorative snow drifts & hills around expanded edges
+    const hillMat = new THREE.MeshStandardMaterial({ color: 0xe8f0fa, roughness: 0.95 });
     for (let i = 0; i < 56; i++) {
       const angle = (i / 56) * Math.PI * 2;
       const radius = 232 + (Math.random() * 26);
@@ -204,14 +205,14 @@ class AdventScene3D {
   }
 
   createFrozenLake() {
-    // Decorative Mirror Pond with Stone Rim
+    // Expanded icy frozen skating pond
     const lakeGeo = new THREE.CircleGeometry(10.5, 36);
     const lakeMat = new THREE.MeshStandardMaterial({
-      color: 0x38bdf8,
+      color: 0x98d6f5,
       roughness: 0.14,
-      metalness: 0.42,
+      metalness: 0.38,
       transparent: true,
-      opacity: 0.9
+      opacity: 0.92
     });
 
     const lake = new THREE.Mesh(lakeGeo, lakeMat);
@@ -220,15 +221,15 @@ class AdventScene3D {
     lake.receiveShadow = true;
     this.scene.add(lake);
 
-    // Rim of decorative stones around pond
-    const rimMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.85 });
+    // Rim of snow mounds around lake
+    const rimMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 });
     for (let i = 0; i < 22; i++) {
       const angle = (i / 22) * Math.PI * 2;
       const x = -26 + Math.cos(angle) * 10.6;
       const z = 16 + Math.sin(angle) * 10.6;
-      const lump = new THREE.Mesh(new THREE.SphereGeometry(0.75 + Math.random() * 0.35, 8, 8), rimMat);
+      const lump = new THREE.Mesh(new THREE.SphereGeometry(0.8 + Math.random() * 0.4, 8, 8), rimMat);
       lump.position.set(x, 0.2, z);
-      lump.scale.set(1.2, 0.45, 1.2);
+      lump.scale.set(1.2, 0.4, 1.2);
       this.scene.add(lump);
     }
 
@@ -323,6 +324,12 @@ class AdventScene3D {
       cone.castShadow = true;
       cone.receiveShadow = true;
       this.treeGroup.add(cone);
+
+      // Delicate snow dusting near tier peak (leaves vibrant green foliage clearly visible)
+      const capGeo = new THREE.ConeGeometry(t.rBottom * 0.52, t.height * 0.22, 18);
+      const cap = new THREE.Mesh(capGeo, snowCapMat);
+      cap.position.y = t.y + t.height * 0.38;
+      this.treeGroup.add(cap);
 
       // Glossy Colorful Christmas Baubles / Ornaments
       const baubleCount = 9 - index * 2;
@@ -621,7 +628,7 @@ class AdventScene3D {
       trunk.position.y = 1 * p.s;
       g.add(trunk);
 
-      // Cones (vibrant emerald pine without snow)
+      // Cones with winter snow caps
       [2.5, 4.2, 5.7].forEach((y, i) => {
         const radius = (2.4 - i * 0.6) * p.s;
         const height = (2.2 - i * 0.4) * p.s;
@@ -629,6 +636,11 @@ class AdventScene3D {
         cone.position.y = y * p.s;
         cone.castShadow = true;
         g.add(cone);
+
+        // Snow on cone
+        const snow = new THREE.Mesh(new THREE.ConeGeometry(radius * 0.8, height * 0.35, 8), snowMat);
+        snow.position.y = (y + height * 0.28) * p.s;
+        g.add(snow);
       });
 
       g.position.set(p.x, 0, p.z);
@@ -855,19 +867,16 @@ class AdventScene3D {
       stall.add(post);
     });
 
-    // Candy-striped awning roof with glowing gold trim
+    // Candy-striped awning roof + snow layer
     const roof = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.35, 3.0), redMat);
     roof.position.y = 3.05;
     roof.rotation.x = 0.12;
     stall.add(roof);
 
-    const roofTrim = new THREE.Mesh(
-      new THREE.BoxGeometry(4.92, 0.12, 3.12),
-      new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0xd97706, emissiveIntensity: 0.65 })
-    );
-    roofTrim.position.y = 3.22;
-    roofTrim.rotation.x = 0.12;
-    stall.add(roofTrim);
+    const roofSnow = new THREE.Mesh(new THREE.BoxGeometry(4.9, 0.22, 3.1), whiteMat);
+    roofSnow.position.y = 3.24;
+    roofSnow.rotation.x = 0.12;
+    stall.add(roofSnow);
 
     // Hot cocoa mugs on counter
     [-0.9, 0.0, 0.9].forEach(mx => {
@@ -991,7 +1000,7 @@ class AdventScene3D {
     leftWing.receiveShadow = true;
     school.add(leftWing);
 
-    const leftRoof = new THREE.Mesh(new THREE.BoxGeometry(13.6, 0.6, 8.6), roofMat);
+    const leftRoof = new THREE.Mesh(new THREE.BoxGeometry(13.6, 0.6, 8.6), snowMat);
     leftRoof.position.set(-13.5, 9.8, -1);
     school.add(leftRoof);
     addWindowGrid(school, 4, 3, -18, 3.0, 2.0, 2.8, 3.05);
@@ -1007,7 +1016,7 @@ class AdventScene3D {
     rightPlinth.position.set(13.5, 0.45, 0.5);
     school.add(rightPlinth);
 
-    const rightRoof = new THREE.Mesh(new THREE.BoxGeometry(15.6, 0.6, 9.1), roofMat);
+    const rightRoof = new THREE.Mesh(new THREE.BoxGeometry(15.6, 0.6, 9.1), snowMat);
     rightRoof.position.set(13.5, 9.8, 0.5);
     school.add(rightRoof);
     addWindowGrid(school, 5, 3, 7.5, 3.0, 2.1, 2.8, 4.8);
@@ -1047,6 +1056,11 @@ class AdventScene3D {
     centerGable.scale.set(1.0, 1.0, 1.0);
     centerGable.position.set(0, 11.4, 1.5);
     school.add(centerGable);
+
+    const centerSnowCap = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 7.8, 2.6, 4), snowMat);
+    centerSnowCap.rotation.y = Math.PI / 4;
+    centerSnowCap.position.set(0, 11.55, 1.5);
+    school.add(centerSnowCap);
 
     // 4 Brick pillars at central entrance portico (like in photo)
     [-4.2, -1.4, 1.4, 4.2].forEach(px => {
@@ -1196,13 +1210,19 @@ class AdventScene3D {
       group.add(sideGlass);
     });
 
-    // 4. Modern Gabled / Sloped Roof
+    // 4. Modern Gabled / Sloped Roof with Thick Cozy Snow Cover
     const roof = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 5.3, 2.2, 4), roofMat);
     roof.position.set(upperOffset, 7.65, -0.25);
     roof.rotation.y = Math.PI / 4;
     roof.scale.set(1.18, 1.0, 0.96);
     roof.castShadow = true;
     group.add(roof);
+
+    const roofSnow = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 5.42, 2.05, 4), snowMat);
+    roofSnow.position.set(upperOffset, 7.82, -0.25);
+    roofSnow.rotation.y = Math.PI / 4;
+    roofSnow.scale.set(1.18, 1.0, 0.96);
+    group.add(roofSnow);
 
     // Sleek Tall Chimney + Rising Smoke
     const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.75, 2.4, 0.75), frameDarkMat);
@@ -2671,6 +2691,17 @@ class AdventScene3D {
     return sprite;
   }
 
+  _randomTownSnowXZ() {
+    let x = 0;
+    let z = 0;
+    for (let attempt = 0; attempt < 8; attempt++) {
+      x = (Math.random() - 0.5) * 320;
+      z = (Math.random() - 0.5) * 320;
+      if (Math.hypot(x, z - 154) >= 76) return { x, z };
+    }
+    return { x, z: -20 - Math.random() * 90 };
+  }
+
   createSnowParticles() {
     const snowCount = 3500;
     const snowGeo = new THREE.BufferGeometry();
@@ -2678,9 +2709,10 @@ class AdventScene3D {
     const velocities = [];
 
     for (let i = 0; i < snowCount; i++) {
-      positions[i * 3] = (Math.random() - 0.5) * 220;
+      const pt = this._randomTownSnowXZ();
+      positions[i * 3] = pt.x;
       positions[i * 3 + 1] = Math.random() * 65;
-      positions[i * 3 + 2] = (Math.random() - 0.5) * 220;
+      positions[i * 3 + 2] = pt.z;
 
       velocities.push({
         y: 0.08 + Math.random() * 0.12,
@@ -3368,10 +3400,11 @@ class AdventScene3D {
         positions[idx] += Math.sin(elapsedTime * 0.8 + i) * 0.02;
         positions[idx + 2] += Math.cos(elapsedTime * 0.8 + i) * 0.02;
 
-        if (positions[idx + 1] < 0) {
-          positions[idx + 1] = 65;
-          positions[idx] = (Math.random() - 0.5) * 220;
-          positions[idx + 2] = (Math.random() - 0.5) * 220;
+        if (positions[idx + 1] < 0 || Math.hypot(positions[idx], positions[idx + 2] - 154) < 76) {
+          const pt = this._randomTownSnowXZ();
+          positions[idx + 1] = positions[idx + 1] < 0 ? 65 : Math.random() * 65;
+          positions[idx] = pt.x;
+          positions[idx + 2] = pt.z;
         }
       }
       this.snowParticles.geometry.attributes.position.needsUpdate = true;
