@@ -1749,8 +1749,8 @@ class AdventApp {
       }
       const nx = dx / dist;
       const nz = dz / dist;
-      const nearX = Math.max(-140, Math.min(140, toMesh.position.x - nx * stopDist));
-      const nearZ = Math.max(-140, Math.min(140, toMesh.position.z - nz * stopDist));
+      const nearX = Math.max(-245, Math.min(245, toMesh.position.x - nx * stopDist));
+      const nearZ = Math.max(-245, Math.min(245, toMesh.position.z - nz * stopDist));
       updateEntityTarget(msg.fromId, fromMesh, nearX, nearZ, isLocalFrom);
       setTimeout(() => {
         if (dist > 6) {
@@ -1811,8 +1811,8 @@ class AdventApp {
             const dx = toMesh.position.x - (fromMesh ? fromMesh.position.x : 0);
             const dz = toMesh.position.z - (fromMesh ? fromMesh.position.z : 0);
             const len = Math.hypot(dx, dz) || 1;
-            const endX = Math.max(-138, Math.min(138, toMesh.position.x + (dx / len) * 2.0));
-            const endZ = Math.max(-138, Math.min(138, toMesh.position.z + (dz / len) * 2.0));
+            const endX = Math.max(-242, Math.min(242, toMesh.position.x + (dx / len) * 2.0));
+            const endZ = Math.max(-242, Math.min(242, toMesh.position.z + (dz / len) * 2.0));
             updateEntityTarget(msg.targetId, toMesh, endX, endZ, msg.targetId === myId);
             this.multiplayer.triggerEmote(toMesh, "slap_hit", "😵 Ой, ляпас!", {
               startX: toMesh.position.x,
@@ -1842,8 +1842,8 @@ class AdventApp {
               dx = 0; dz = 1; len = 1;
             }
             const flyDist = 7.8;
-            const endX = Math.max(-138, Math.min(138, toMesh.position.x + (dx / len) * flyDist));
-            const endZ = Math.max(-138, Math.min(138, toMesh.position.z + (dz / len) * flyDist));
+            const endX = Math.max(-242, Math.min(242, toMesh.position.x + (dx / len) * flyDist));
+            const endZ = Math.max(-242, Math.min(242, toMesh.position.z + (dz / len) * flyDist));
             updateEntityTarget(msg.targetId, toMesh, endX, endZ, msg.targetId === myId);
             this.multiplayer.spawnSparkBurst(toMesh.position, 0xfbbf24, 18);
             this.multiplayer.triggerEmote(toMesh, "kick_fly", "💨 Улітаю!", {
@@ -1928,20 +1928,28 @@ class AdventApp {
     const btnsEl = document.getElementById("ride-hud-buttons");
     if (titleEl) titleEl.textContent = att.name;
 
+    const slideActions = [
+      { action: "boost", label: "🛷 З'їхати з гірки!" },
+      { action: "bell", label: "🔔 Дзвіночки!" },
+      { action: "trick", label: "🙌 Руки вгору!" }
+    ];
+    const swingActions = [
+      { action: "boost", label: "🚀 Розгойдатися сильніше!" },
+      { action: "trick", label: "✨ Зробити трюк!" }
+    ];
+    const carouselActions = [
+      { action: "boost", label: "⚡ Крутити швидше!" },
+      { action: "trick", label: "🎆 Салют з атракціону!" }
+    ];
     const configs = {
-      sled: [
-        { action: "boost", label: "🛷 З'їхати з гірки!" },
-        { action: "bell", label: "🔔 Дзвіночки!" },
-        { action: "trick", label: "🙌 Руки вгору!" }
-      ],
-      swing: [
-        { action: "boost", label: "🚀 Розгойдатися сильніше!" },
-        { action: "trick", label: "✨ Зробити трюк!" }
-      ],
-      carousel: [
-        { action: "boost", label: "⚡ Крутити швидше!" },
-        { action: "trick", label: "🎆 Салют із каруселі!" }
-      ],
+      sled: slideActions,
+      sled_turbo: slideActions,
+      tube_slide: slideActions,
+      swing: swingActions,
+      swing_boat: swingActions,
+      carousel: carouselActions,
+      carousel_chain: carouselActions,
+      ferris: carouselActions,
       campfire: [
         { action: "warm", label: "🔥 Гріти руки" },
         { action: "cocoa", label: "☕ Пити какао" },
@@ -1971,9 +1979,10 @@ class AdventApp {
       const wp = new THREE.Vector3();
       att.group.getWorldPosition(wp);
       if (this.scene3D.controls.target.distanceTo(wp) > 42) {
+        const isFerris = att.id === "ferris";
         this.scene3D.flyCameraTo(
-          new THREE.Vector3(wp.x + 14, 14, wp.z + 24),
-          new THREE.Vector3(wp.x, 3, wp.z),
+          new THREE.Vector3(wp.x + (isFerris ? 18 : 14), isFerris ? 22 : 14, wp.z + (isFerris ? 34 : 24)),
+          new THREE.Vector3(wp.x, isFerris ? 8 : 3, wp.z),
           1000
         );
       }
@@ -1986,7 +1995,11 @@ class AdventApp {
     const wp = new THREE.Vector3();
     if (mesh) mesh.getWorldPosition(wp);
 
-    if (att.id === "sled") {
+    const isSlide = att.id === "sled" || att.id === "sled_turbo" || att.id === "tube_slide";
+    const isSwing = att.id === "swing" || att.id === "swing_boat";
+    const isSpin = att.id === "carousel" || att.id === "carousel_chain" || att.id === "ferris";
+
+    if (isSlide) {
       if (action === "boost") {
         att.state.sliding = true;
         att.state.returning = false;
@@ -2004,7 +2017,7 @@ class AdventApp {
           this.multiplayer.spawnSparkBurst(wp, 0x38bdf8, 16);
         }
       }
-    } else if (att.id === "swing") {
+    } else if (isSwing) {
       if (action === "boost") {
         att.state.boostUntil = now + 4500;
         if (mesh && this.multiplayer) {
@@ -2017,7 +2030,7 @@ class AdventApp {
           this.multiplayer.spawnFireworkBurst(wp);
         }
       }
-    } else if (att.id === "carousel") {
+    } else if (isSpin) {
       if (action === "boost") {
         att.state.boostUntil = now + 4500;
         if (mesh && this.multiplayer) {

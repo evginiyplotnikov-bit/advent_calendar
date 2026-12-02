@@ -12,6 +12,7 @@ class AdventScene3D {
     this.onAttractionClick = null;
     this.multiplayer = null;
     this.attractions = [];
+    this.parkLights = [];
     this._pointerDownPos = null;
     this._touchStartPos = null;
     this._lastTouchHandledAt = 0;
@@ -86,7 +87,7 @@ class AdventScene3D {
     this.controls.dampingFactor = 0.05;
     this.controls.maxPolarAngle = Math.PI / 2 - 0.05; // Don't go below ground
     this.controls.minDistance = 6;
-    this.controls.maxDistance = 290;
+    this.controls.maxDistance = 360;
     this.controls.target.copy(this.defaultLookAt);
 
     // 5. Lighting
@@ -100,7 +101,7 @@ class AdventScene3D {
     this.createSnowman();
     this.createPineForest();
     this.createWinterVillage();
-    this.createAmusementPark(0, 128);
+    this.createAmusementPark(0, 154);
     this.createVillageNPCs();
     this.createSnowParticles();
 
@@ -174,8 +175,8 @@ class AdventScene3D {
   }
 
   createSnowTerrain() {
-    // Huge expanded round snow world for exploration & amusement park
-    const terrainGeo = new THREE.CylinderGeometry(215, 225, 2, 72);
+    // Huge expanded round snow world for exploration & mega amusement park
+    const terrainGeo = new THREE.CylinderGeometry(265, 275, 2, 72);
     const terrainMat = new THREE.MeshStandardMaterial({
       color: 0xeef5fc,
       roughness: 0.9,
@@ -190,13 +191,13 @@ class AdventScene3D {
 
     // Decorative snow drifts & hills around expanded edges
     const hillMat = new THREE.MeshStandardMaterial({ color: 0xe8f0fa, roughness: 0.95 });
-    for (let i = 0; i < 48; i++) {
-      const angle = (i / 48) * Math.PI * 2;
-      const radius = 185 + (Math.random() * 22);
-      const hillGeo = new THREE.SphereGeometry(8 + Math.random() * 6, 16, 12);
+    for (let i = 0; i < 56; i++) {
+      const angle = (i / 56) * Math.PI * 2;
+      const radius = 232 + (Math.random() * 26);
+      const hillGeo = new THREE.SphereGeometry(9 + Math.random() * 7, 16, 12);
       const hill = new THREE.Mesh(hillGeo, hillMat);
-      hill.position.set(Math.cos(angle) * radius, 1.0, Math.sin(angle) * radius);
-      hill.scale.set(1.8, 0.65, 1.8);
+      hill.position.set(Math.cos(angle) * radius, 1.1, Math.sin(angle) * radius);
+      hill.scale.set(1.9, 0.65, 1.9);
       hill.receiveShadow = true;
       this.scene.add(hill);
     }
@@ -609,14 +610,14 @@ class AdventScene3D {
       { x: -130, z: 6, s: 1.6 }, { x: 132, z: 4, s: 1.6 }, { x: -8, z: 130, s: 1.7 }
     ];
 
-    // Add outer expanded forest ring around radius 148..184 (skipping southern Park avenue)
-    for (let i = 0; i < 24; i++) {
-      const angle = (i / 24) * Math.PI * 2;
-      const r = 152 + (i % 3) * 14;
+    // Add outer expanded forest ring around radius 195..230 (leaving mega amusement park clear on south)
+    for (let i = 0; i < 30; i++) {
+      const angle = (i / 30) * Math.PI * 2;
+      const r = 196 + (i % 3) * 14;
       const tx = Math.cos(angle) * r;
       const tz = Math.sin(angle) * r;
-      if (tz > 78 && Math.abs(tx) < 58) continue;
-      treePositions.push({ x: tx, z: tz, s: 1.5 + (i % 3) * 0.25 });
+      if (tz > 72 && Math.abs(tx) < 88) continue;
+      treePositions.push({ x: tx, z: tz, s: 1.6 + (i % 3) * 0.25 });
     }
 
     treePositions.forEach(p => {
@@ -1234,15 +1235,361 @@ class AdventScene3D {
     return sprite;
   }
 
-  createAmusementPark(parkX = 0, parkZ = 128) {
+  _addGarlandRing(parent, radius, y, count = 24, palette = [0xff2244, 0xffdd00, 0x00ffcc, 0xff44ff, 0x38bdf8]) {
+    const bulbGeo = new THREE.SphereGeometry(0.16, 8, 8);
+    for (let i = 0; i < count; i++) {
+      const a = (i / count) * Math.PI * 2;
+      const col = palette[i % palette.length];
+      const mat = new THREE.MeshStandardMaterial({
+        color: col,
+        emissive: col,
+        emissiveIntensity: 2.0,
+        roughness: 0.15
+      });
+      const bulb = new THREE.Mesh(bulbGeo, mat);
+      bulb.position.set(Math.cos(a) * radius, y, Math.sin(a) * radius);
+      parent.add(bulb);
+      this.parkLights.push({ mesh: bulb, phase: i * 0.45 });
+    }
+  }
+
+  _addFestoonBetween(parent, p1, p2, sag = 1.1, count = 8) {
+    const pts = [];
+    const palette = [0xfef08a, 0xef4444, 0x38bdf8, 0x4ade80, 0xf472b6];
+    const bulbGeo = new THREE.SphereGeometry(0.15, 7, 7);
+    for (let i = 0; i <= 16; i++) {
+      const t = i / 16;
+      const v = new THREE.Vector3().lerpVectors(p1, p2, t);
+      v.y -= Math.sin(t * Math.PI) * sag;
+      pts.push(v);
+    }
+    const wire = new THREE.Mesh(
+      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 16, 0.035, 5, false),
+      new THREE.MeshBasicMaterial({ color: 0x1e293b })
+    );
+    parent.add(wire);
+
+    for (let j = 1; j < count; j++) {
+      const t = j / count;
+      const pos = new THREE.Vector3().lerpVectors(p1, p2, t);
+      pos.y -= Math.sin(t * Math.PI) * sag + 0.1;
+      const col = palette[j % palette.length];
+      const b = new THREE.Mesh(
+        bulbGeo,
+        new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 2.1 })
+      );
+      b.position.copy(pos);
+      parent.add(b);
+      this.parkLights.push({ mesh: b, phase: j * 0.65 });
+    }
+  }
+
+  _buildSlideAttraction(park, parkX, parkZ, cfg) {
+    const group = new THREE.Group();
+    group.position.set(cfg.lx, 0, cfg.lz);
+    group.rotation.y = cfg.rotY || 0;
+    group.userData.attractionId = cfg.id;
+    park.add(group);
+
+    const iceMat = new THREE.MeshStandardMaterial({
+      color: cfg.iceColor || 0xbae6fd,
+      emissive: cfg.iceEmissive || 0x0284c7,
+      emissiveIntensity: 0.18,
+      roughness: 0.22
+    });
+    const snowMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.85 });
+    const railMat = new THREE.MeshStandardMaterial({
+      color: cfg.railColor || 0xef4444,
+      emissive: cfg.railColor || 0x991b1b,
+      emissiveIntensity: 0.4,
+      roughness: 0.4
+    });
+
+    const h = cfg.height || 9.0;
+    const startPlatform = new THREE.Mesh(new THREE.BoxGeometry(5.8, h, 4.8), snowMat);
+    startPlatform.position.set(0, h / 2, -12.5);
+    startPlatform.castShadow = true;
+    startPlatform.receiveShadow = true;
+    group.add(startPlatform);
+
+    const chuteLen = 24.5;
+    const slopeAngle = Math.atan2(h - 0.35, 22.5);
+    const chute = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.6, chuteLen), iceMat);
+    chute.position.set(0, h * 0.5 + 0.15, -0.5);
+    chute.rotation.x = slopeAngle;
+    chute.receiveShadow = true;
+    group.add(chute);
+
+    [-2.55, 2.55].forEach(rx => {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.9, chuteLen), railMat);
+      rail.position.set(rx, h * 0.5 + 0.55, -0.5);
+      rail.rotation.x = slopeAngle;
+      group.add(rail);
+    });
+
+    // Optional glowing neon arches over turbo slide & tube slide
+    if (cfg.arches) {
+      [-5, 2, 9].forEach((az, idx) => {
+        const ay = az === -5 ? h * 0.68 : (az === 2 ? h * 0.38 : 1.1);
+        const arch = new THREE.Mesh(
+          new THREE.TorusGeometry(2.7, 0.14, 8, 20, Math.PI),
+          new THREE.MeshStandardMaterial({
+            color: idx % 2 === 0 ? 0x22d3ee : 0xf472b6,
+            emissive: idx % 2 === 0 ? 0x06b6d4 : 0xec4899,
+            emissiveIntensity: 1.8
+          })
+        );
+        arch.position.set(0, ay, az);
+        group.add(arch);
+      });
+    }
+
+    const jumpRamp = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.75, 3.4), iceMat);
+    jumpRamp.position.set(0, 0.45, 11.8);
+    jumpRamp.rotation.x = -0.26;
+    group.add(jumpRamp);
+
+    // Ride vehicle: Sled or Inflatable Snow Tube Donut
+    const vehicle = new THREE.Group();
+    if (cfg.vehicleType === 'tube') {
+      const donut = new THREE.Mesh(
+        new THREE.TorusGeometry(1.05, 0.45, 14, 24),
+        new THREE.MeshStandardMaterial({ color: 0xec4899, emissive: 0xbe185d, emissiveIntensity: 0.3, roughness: 0.35 })
+      );
+      donut.rotation.x = Math.PI / 2;
+      donut.position.y = 0.45;
+      donut.castShadow = true;
+      const stripe = new THREE.Mesh(
+        new THREE.TorusGeometry(1.06, 0.16, 8, 24),
+        new THREE.MeshStandardMaterial({ color: 0xfde047, emissive: 0xf59e0b, emissiveIntensity: 0.4 })
+      );
+      stripe.rotation.x = Math.PI / 2;
+      stripe.position.y = 0.58;
+      vehicle.add(donut, stripe);
+    } else {
+      const runnerMat = new THREE.MeshStandardMaterial({ color: 0xffd700, metalness: 0.85, roughness: 0.2 });
+      const bodyMat = new THREE.MeshStandardMaterial({
+        color: cfg.sledColor || 0xdc2626,
+        emissive: cfg.sledEmissive || 0x000000,
+        emissiveIntensity: cfg.sledEmissive ? 0.35 : 0,
+        roughness: 0.4
+      });
+      [-0.75, 0.75].forEach(rx => {
+        const runner = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.16, 2.9), runnerMat);
+        runner.position.set(rx, 0.12, 0);
+        vehicle.add(runner);
+      });
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.2, 2.5), bodyMat);
+      deck.position.y = 0.4;
+      deck.castShadow = true;
+      const back = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.7, 0.2), bodyMat);
+      back.position.set(0, 0.8, -1.15);
+      vehicle.add(deck, back);
+    }
+
+    const seatAnchor = new THREE.Object3D();
+    seatAnchor.position.set(0, 0.52, 0.05);
+    vehicle.add(seatAnchor);
+    group.add(vehicle);
+
+    const hitbox = new THREE.Mesh(
+      new THREE.BoxGeometry(6.6, h + 1.5, 29),
+      new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
+    );
+    hitbox.position.set(0, h * 0.5, 0);
+    group.add(hitbox);
+
+    const sign = this._createAttractionSign(cfg.signText, 'rgba(15, 23, 42, 0.9)', cfg.borderColor || '#38bdf8');
+    sign.position.set(0, h + 2.3, -12);
+    group.add(sign);
+
+    const getPoint = (t) => {
+      if (t <= 0.68) {
+        const u = t / 0.68;
+        const ease = u * u;
+        return { y: (h - 0.1) * (1 - ease) + 0.35 * ease, z: -11.5 + 22.5 * ease, pitch: 0.36 * (1 - ease * 0.4) };
+      }
+      const u = (t - 0.68) / 0.32;
+      return { y: 0.35 * (1 - u) + Math.sin(u * Math.PI) * 2.4, z: 11.0 + 9.0 * u, pitch: -Math.cos(u * Math.PI) * 0.28 };
+    };
+
+    const state = { sliding: false, progress: 0, returning: false, bellUntil: 0 };
+    const initPt = getPoint(0);
+    vehicle.position.set(0, initPt.y, initPt.z);
+
+    const cosR = Math.cos(cfg.rotY || 0);
+    const sinR = Math.sin(cfg.rotY || 0);
+    const exitPos = new THREE.Vector3(
+      parkX + cfg.lx + 5.2 * cosR,
+      0,
+      parkZ + cfg.lz - 5.2 * sinR
+    );
+
+    this.attractions.push({
+      id: cfg.id,
+      name: cfg.name,
+      group,
+      seatAnchor,
+      exitPos,
+      state,
+      update: (elapsedTime, nowMs) => {
+        if (state.sliding) {
+          state.progress += cfg.speed || 0.0155;
+          if (state.progress >= 1) {
+            state.progress = 1;
+            state.sliding = false;
+            state.returning = true;
+            if (this.multiplayer) {
+              const wp = new THREE.Vector3();
+              seatAnchor.getWorldPosition(wp);
+              this.multiplayer.spawnSparkBurst(wp.clone().setY(0.2), 0xffffff, 22);
+            }
+          }
+        } else if (state.returning) {
+          state.progress -= 0.018;
+          if (state.progress <= 0) {
+            state.progress = 0;
+            state.returning = false;
+          }
+        }
+        const pt = getPoint(state.progress);
+        vehicle.position.set(0, pt.y, pt.z);
+        vehicle.rotation.x = pt.pitch;
+        if (cfg.vehicleType === 'tube' && state.sliding) {
+          vehicle.rotation.y = state.progress * Math.PI * 6;
+        } else {
+          vehicle.rotation.y = 0;
+        }
+        vehicle.rotation.z = state.bellUntil > nowMs ? Math.sin(elapsedTime * 28) * 0.09 : 0;
+      }
+    });
+  }
+
+  _buildFoodStall(park, cfg) {
+    const stall = new THREE.Group();
+    stall.position.set(cfg.lx, 0, cfg.lz);
+    stall.rotation.y = cfg.rotY || 0;
+    park.add(stall);
+
+    const woodMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.85 });
+    const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.7 });
+    const themeMat = new THREE.MeshStandardMaterial({ color: cfg.color, roughness: 0.5 });
+
+    // Stall base cabin & counter
+    const backWall = new THREE.Mesh(new THREE.BoxGeometry(5.2, 3.2, 1.4), woodMat);
+    backWall.position.set(0, 1.6, -0.9);
+    backWall.castShadow = true;
+    stall.add(backWall);
+
+    const counter = new THREE.Mesh(new THREE.BoxGeometry(5.2, 1.15, 1.4), themeMat);
+    counter.position.set(0, 0.58, 0.5);
+    counter.castShadow = true;
+    stall.add(counter);
+
+    [-2.4, 2.4].forEach(px => {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.2, 3.4, 0.2), woodMat);
+      post.position.set(px, 1.7, 1.05);
+      stall.add(post);
+    });
+
+    // Striped canopy roof + snow
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.35, 3.4), themeMat);
+    roof.position.set(0, 3.45, 0.1);
+    roof.rotation.x = 0.14;
+    stall.add(roof);
+    const roofSnow = new THREE.Mesh(new THREE.BoxGeometry(5.9, 0.2, 3.5), whiteMat);
+    roofSnow.position.set(0, 3.64, 0.1);
+    roofSnow.rotation.x = 0.14;
+    stall.add(roofSnow);
+
+    // Garland bulbs under canopy front edge
+    const bulbCols = [0xfde047, 0xef4444, 0x38bdf8, 0x4ade80];
+    for (let i = -4; i <= 4; i++) {
+      const col = bulbCols[Math.abs(i) % bulbCols.length];
+      const b = new THREE.Mesh(
+        new THREE.SphereGeometry(0.11, 8, 8),
+        new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 2.2 })
+      );
+      b.position.set(i * 0.6, 3.1, 1.68);
+      stall.add(b);
+      this.parkLights.push({ mesh: b, phase: i * 0.5 });
+    }
+
+    // 3D Food Props on counter depending on stall type
+    if (cfg.food === 'pizza') {
+      [-1.1, 0.2, 1.3].forEach(fx => {
+        const crust = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.08, 12), new THREE.MeshStandardMaterial({ color: 0xf59e0b }));
+        crust.position.set(fx, 1.2, 0.65);
+        const cheese = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.09, 12), new THREE.MeshStandardMaterial({ color: 0xfde047 }));
+        cheese.position.set(fx, 1.21, 0.65);
+        stall.add(crust, cheese);
+      });
+    } else if (cfg.food === 'donuts') {
+      [0xf472b6, 0x78350f, 0x38bdf8, 0xfde047].forEach((dc, idx) => {
+        const d = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.1, 8, 16), new THREE.MeshStandardMaterial({ color: dc }));
+        d.rotation.x = Math.PI / 2;
+        d.position.set(-1.35 + idx * 0.9, 1.25, 0.65);
+        stall.add(d);
+      });
+    } else if (cfg.food === 'popcorn') {
+      [-1.0, 0.0, 1.0].forEach(fx => {
+        const bucket = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.18, 0.45, 10), new THREE.MeshStandardMaterial({ color: 0xef4444 }));
+        bucket.position.set(fx, 1.38, 0.65);
+        const pop = new THREE.Mesh(new THREE.SphereGeometry(0.26, 8, 8), new THREE.MeshStandardMaterial({ color: 0xfef08a }));
+        pop.position.set(fx, 1.62, 0.65);
+        stall.add(bucket, pop);
+      });
+    } else if (cfg.food === 'cocoa') {
+      [-1.0, 0.0, 1.0].forEach(fx => {
+        const mug = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.15, 0.32, 10), themeMat);
+        mug.position.set(fx, 1.32, 0.65);
+        const cream = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 8), whiteMat);
+        cream.position.set(fx, 1.48, 0.65);
+        stall.add(mug, cream);
+      });
+    } else {
+      [-0.9, 0.2, 1.3].forEach(fx => {
+        const bun = new THREE.Mesh(new THREE.SphereGeometry(0.25, 10, 10), new THREE.MeshStandardMaterial({ color: 0xd97706 }));
+        bun.position.set(fx, 1.32, 0.65);
+        bun.scale.set(1.1, 0.7, 1.1);
+        const patty = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.1, 10), woodMat);
+        patty.position.set(fx, 1.26, 0.65);
+        stall.add(bun, patty);
+      });
+    }
+
+    // Glowing food stall sign
+    const sign = this._createAttractionSign(cfg.signText, 'rgba(15, 23, 42, 0.92)', '#fde047');
+    sign.scale.set(5.0, 1.05, 1);
+    sign.position.set(0, 4.35, 0.9);
+    stall.add(sign);
+
+    // Outdoor cafe table & stools beside the stall
+    const tbl = new THREE.Group();
+    tbl.position.set(3.6, 0, 1.8);
+    const tblTop = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 0.12, 14), woodMat);
+    tblTop.position.y = 0.85;
+    const tblLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.15, 0.85, 8), woodMat);
+    tblLeg.position.y = 0.42;
+    tbl.add(tblTop, tblLeg);
+    [-1.1, 1.1].forEach(sx => {
+      const stool = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.5, 10), themeMat);
+      stool.position.set(sx, 0.25, 0);
+      tbl.add(stool);
+    });
+    stall.add(tbl);
+  }
+
+  createAmusementPark(parkX = 0, parkZ = 154) {
     this.attractions = [];
+    this.parkLights = [];
     const park = new THREE.Group();
     park.position.set(parkX, 0, parkZ);
     this.scene.add(park);
 
-    // 1. Illuminated Festive Park Plaza
+    // 1. Giant Illuminated Festive Park Plaza (radius 74 -> 148 units wide!)
     const plaza = new THREE.Mesh(
-      new THREE.CircleGeometry(42, 48),
+      new THREE.CircleGeometry(74, 60),
       new THREE.MeshStandardMaterial({ color: 0xdbeafe, roughness: 0.72, metalness: 0.08 })
     );
     plaza.rotation.x = -Math.PI / 2;
@@ -1250,191 +1597,101 @@ class AdventScene3D {
     plaza.receiveShadow = true;
     park.add(plaza);
 
+    const innerStarRing = new THREE.Mesh(
+      new THREE.RingGeometry(24, 25.5, 48),
+      new THREE.MeshStandardMaterial({ color: 0xf472b6, emissive: 0xec4899, emissiveIntensity: 0.4 })
+    );
+    innerStarRing.rotation.x = -Math.PI / 2;
+    innerStarRing.position.y = 0.04;
+    park.add(innerStarRing);
+
     const plazaRim = new THREE.Mesh(
-      new THREE.RingGeometry(41.4, 42.6, 48),
-      new THREE.MeshStandardMaterial({ color: 0xfde047, emissive: 0xf59e0b, emissiveIntensity: 0.55 })
+      new THREE.RingGeometry(73.2, 74.6, 60),
+      new THREE.MeshStandardMaterial({ color: 0xfde047, emissive: 0xf59e0b, emissiveIntensity: 0.6 })
     );
     plazaRim.rotation.x = -Math.PI / 2;
     plazaRim.position.y = 0.04;
     park.add(plazaRim);
 
-    // Festive Entrance Archway facing town (-Z side)
+    // Grand Festive Entrance Archway facing town
     const arch = new THREE.Group();
-    const pillarMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.5 });
-    const goldMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0xd97706, emissiveIntensity: 0.65, metalness: 0.75 });
-    [-6.2, 6.2].forEach(px => {
-      const p = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.5, 6.6, 12), pillarMat);
-      p.position.set(px, 3.3, 0);
+    const pillarMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.45 });
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0xd97706, emissiveIntensity: 0.75, metalness: 0.8 });
+    const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.7 });
+    const woodMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.78 });
+
+    [-7.5, 7.5].forEach(px => {
+      const p = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.6, 7.6, 12), pillarMat);
+      p.position.set(px, 3.8, 0);
       p.castShadow = true;
       arch.add(p);
     });
-    const topBar = new THREE.Mesh(new THREE.BoxGeometry(13.8, 0.9, 0.9), goldMat);
-    topBar.position.set(0, 6.7, 0);
+    const topBar = new THREE.Mesh(new THREE.BoxGeometry(16.8, 1.0, 1.0), goldMat);
+    topBar.position.set(0, 7.7, 0);
     arch.add(topBar);
-    const bannerSign = this._createAttractionSign('🎢 ПАРК НОВОРІЧНИХ АТРАКЦІОНІВ ❄️', 'rgba(127, 29, 29, 0.92)', '#fde047');
-    bannerSign.scale.set(9.8, 2.0, 1);
-    bannerSign.position.set(0, 8.2, 0);
+    const bannerSign = this._createAttractionSign('🎢 МЕГА-ПАРК НОВОРІЧНИХ РОЗВАГ ❄️', 'rgba(127, 29, 29, 0.94)', '#fde047');
+    bannerSign.scale.set(11.5, 2.2, 1);
+    bannerSign.position.set(0, 9.5, 0);
     arch.add(bannerSign);
-    arch.position.set(0, 0, -39);
+    arch.position.set(0, 0, -68);
     park.add(arch);
 
-    // Park Perimeter Street Lamps
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2 + 0.35;
+    // 14 Perimeter Lamps connected by Real Overhead Festoon Garland Lights!
+    const lampPts = [];
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * Math.PI * 2 + 0.22;
+      const lx = Math.cos(a) * 68;
+      const lz = Math.sin(a) * 68;
       const lamp = this.createStreetLamp();
-      lamp.position.set(Math.cos(a) * 38, 0, Math.sin(a) * 38);
+      lamp.position.set(lx, 0, lz);
       park.add(lamp);
+      lampPts.push(new THREE.Vector3(lx, 4.1, lz));
+    }
+    for (let i = 0; i < lampPts.length; i++) {
+      const pA = lampPts[i];
+      const pB = lampPts[(i + 1) % lampPts.length];
+      this._addFestoonBetween(park, pA, pB, 1.6, 8);
     }
 
-    // ===== ATTRACTION 1: SNOW SLED SLIDE ('sled') =====
-    const sledGroup = new THREE.Group();
-    sledGroup.position.set(-22, 0, -4);
-    sledGroup.userData.attractionId = 'sled';
-    park.add(sledGroup);
-
-    const iceMat = new THREE.MeshStandardMaterial({ color: 0xbae6fd, emissive: 0x0284c7, emissiveIntensity: 0.14, roughness: 0.25 });
-    const snowMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.85 });
-    const railMat = new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0x991b1b, emissiveIntensity: 0.3, roughness: 0.45 });
-
-    // 3 sloped snowy track sections + launch tower
-    const startPlatform = new THREE.Mesh(new THREE.BoxGeometry(5.6, 8.2, 4.6), snowMat);
-    startPlatform.position.set(0, 4.1, -11.5);
-    startPlatform.castShadow = true;
-    startPlatform.receiveShadow = true;
-    sledGroup.add(startPlatform);
-
-    // Smooth inclined chute from z=-9.5 (y=8.1) to z=+11.5 (y=0.2)
-    const chuteLen = 22.8;
-    const chute = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.6, chuteLen), iceMat);
-    chute.position.set(0, 4.15, 0.5);
-    chute.rotation.x = Math.atan2(7.9, 21.0);
-    chute.receiveShadow = true;
-    sledGroup.add(chute);
-
-    // Glowing red-gold side rails along slide
-    [-2.45, 2.45].forEach(rx => {
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.9, chuteLen), railMat);
-      rail.position.set(rx, 4.55, 0.5);
-      rail.rotation.x = chute.rotation.x;
-      sledGroup.add(rail);
-    });
-
-    // Little jump ramp near bottom
-    const jumpRamp = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.7, 3.2), iceMat);
-    jumpRamp.position.set(0, 0.45, 11.2);
-    jumpRamp.rotation.x = -0.25;
-    sledGroup.add(jumpRamp);
-
-    // Interactive Red-Gold 3D Sled
-    const sledMesh = new THREE.Group();
-    const runnerMat = new THREE.MeshStandardMaterial({ color: 0xffd700, metalness: 0.85, roughness: 0.2 });
-    const sledBodyMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.45 });
-    [-0.75, 0.75].forEach(rx => {
-      const runner = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.16, 2.9), runnerMat);
-      runner.position.set(rx, 0.12, 0);
-      sledMesh.add(runner);
-    });
-    const sledDeck = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.2, 2.5), sledBodyMat);
-    sledDeck.position.y = 0.4;
-    sledDeck.castShadow = true;
-    sledMesh.add(sledDeck);
-    const sledBack = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.7, 0.2), sledBodyMat);
-    sledBack.position.set(0, 0.8, -1.15);
-    sledMesh.add(sledBack);
-
-    const sledSeatAnchor = new THREE.Object3D();
-    sledSeatAnchor.position.set(0, 0.52, 0.05);
-    sledMesh.add(sledSeatAnchor);
-    sledGroup.add(sledMesh);
-
-    const sledHitbox = new THREE.Mesh(
-      new THREE.BoxGeometry(6.4, 9.5, 27),
-      new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
-    );
-    sledHitbox.position.set(0, 4.5, 0);
-    sledGroup.add(sledHitbox);
-
-    const sledSign = this._createAttractionSign('🛷 СНІГОВА ГІРКА НА САНКАХ', 'rgba(15, 23, 42, 0.88)', '#38bdf8');
-    sledSign.position.set(0, 10.6, -11);
-    sledGroup.add(sledSign);
-
-    const getSledPoint = (t) => {
-      // t=0 at top (-11, y=8.25) -> slide down -> small ramp jump -> finish (+16, y=0.05)
-      if (t <= 0.68) {
-        const u = t / 0.68;
-        const ease = u * u;
-        return {
-          y: 8.25 * (1 - ease) + 0.35 * ease,
-          z: -10.5 + 21.0 * ease,
-          pitch: 0.35 * (1 - ease * 0.4)
-        };
-      }
-      const u = (t - 0.68) / 0.32;
-      const jumpArc = Math.sin(u * Math.PI) * 2.2;
-      return {
-        y: 0.35 * (1 - u) + jumpArc,
-        z: 10.5 + 8.5 * u,
-        pitch: -Math.cos(u * Math.PI) * 0.28
-      };
-    };
-
-    const sledState = {
-      sliding: false,
-      progress: 0,
-      returning: false,
-      bellUntil: 0
-    };
-    const initSledPos = getSledPoint(0);
-    sledMesh.position.set(0, initSledPos.y, initSledPos.z);
-
-    this.attractions.push({
+    // ===== 3 SLIDES =====
+    this._buildSlideAttraction(park, parkX, parkZ, {
       id: 'sled',
-      name: '🛷 Снігова гірка на санках',
-      group: sledGroup,
-      seatAnchor: sledSeatAnchor,
-      exitPos: new THREE.Vector3(parkX - 22 + 4.8, 0, parkZ + 4),
-      state: sledState,
-      update: (elapsedTime, nowMs) => {
-        if (sledState.sliding) {
-          sledState.progress += 0.0155;
-          if (sledState.progress >= 1) {
-            sledState.progress = 1;
-            sledState.sliding = false;
-            sledState.returning = true;
-            if (this.multiplayer) {
-              const wp = new THREE.Vector3();
-              sledSeatAnchor.getWorldPosition(wp);
-              this.multiplayer.spawnSparkBurst(wp.clone().setY(0.2), 0xffffff, 22);
-            }
-          }
-        } else if (sledState.returning) {
-          sledState.progress -= 0.018;
-          if (sledState.progress <= 0) {
-            sledState.progress = 0;
-            sledState.returning = false;
-          }
-        }
-        const pt = getSledPoint(sledState.progress);
-        sledMesh.position.set(0, pt.y, pt.z);
-        sledMesh.rotation.x = pt.pitch;
-        if (sledState.bellUntil > nowMs) {
-          sledMesh.rotation.z = Math.sin(elapsedTime * 28) * 0.09;
-        } else {
-          sledMesh.rotation.z = 0;
-        }
-      }
+      name: '🛷 Снігова Супер-Гірка',
+      signText: '🛷 СНІГОВА СУПЕР-ГІРКА',
+      lx: -42, lz: -22, rotY: 0.45,
+      height: 9.2, speed: 0.0155,
+      vehicleType: 'sled', sledColor: 0xdc2626, borderColor: '#38bdf8'
     });
 
-    // ===== ATTRACTION 2: WINTER HOLIDAY SWING ('swing') =====
+    this._buildSlideAttraction(park, parkX, parkZ, {
+      id: 'sled_turbo',
+      name: '⚡ Льодова Турбо-Гірка',
+      signText: '⚡ ЛЬОДОВА ТУРБО-ГІРКА',
+      lx: 42, lz: -22, rotY: -0.45,
+      height: 10.2, speed: 0.021, arches: true,
+      iceColor: 0x67e8f9, iceEmissive: 0x0891b2, railColor: 0xec4899,
+      vehicleType: 'sled', sledColor: 0x06b6d4, sledEmissive: 0x0891b2, borderColor: '#22d3ee'
+    });
+
+    this._buildSlideAttraction(park, parkX, parkZ, {
+      id: 'tube_slide',
+      name: '🍩 Гірка на Тюбах-Пончиках',
+      signText: '🍩 ГІРКА НА ТЮБАХ',
+      lx: -46, lz: 24, rotY: 1.15,
+      height: 8.6, speed: 0.017, arches: true,
+      iceColor: 0xe0e7ff, iceEmissive: 0x4f46e5, railColor: 0xa855f7,
+      vehicleType: 'tube', borderColor: '#f472b6'
+    });
+
+    // ===== 2 SWINGS (Classic + Pirate Holiday Boat) =====
+    // Classic Holiday Swing
     const swingGroup = new THREE.Group();
-    swingGroup.position.set(22, 0, -4);
+    swingGroup.position.set(22, 0, -40);
     swingGroup.rotation.y = -0.35;
     swingGroup.userData.attractionId = 'swing';
     park.add(swingGroup);
 
-    const woodMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.78 });
-    const greenGarlandMat = new THREE.MeshStandardMaterial({ color: 0x16a34a, emissive: 0x064e3b, emissiveIntensity: 0.35 });
-
+    const greenGarlandMat = new THREE.MeshStandardMaterial({ color: 0x16a34a, emissive: 0x064e3b, emissiveIntensity: 0.38 });
     [-3.2, 3.2].forEach(sx => {
       const legA = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 7.6, 10), woodMat);
       legA.position.set(sx, 3.6, -1.1);
@@ -1446,186 +1703,374 @@ class AdventScene3D {
       legB.castShadow = true;
       swingGroup.add(legA, legB);
     });
-
     const topBeam = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 7.4, 12), woodMat);
     topBeam.rotation.z = Math.PI / 2;
     topBeam.position.y = 7.1;
-    swingGroup.add(topBeam);
-
-    // Festive garland & lights on top bar
-    const topGarland = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 6.2, 10), greenGarlandMat);
+    const topGarland = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 6.2, 10), greenGarlandMat);
     topGarland.rotation.z = Math.PI / 2;
     topGarland.position.y = 7.15;
-    swingGroup.add(topGarland);
+    swingGroup.add(topBeam, topGarland);
+    this._addFestoonBetween(swingGroup, new THREE.Vector3(-3.1, 7.0, 0.2), new THREE.Vector3(3.1, 7.0, 0.2), 0.35, 7);
 
     const swingPivot = new THREE.Group();
     swingPivot.position.set(0, 7.1, 0);
     swingGroup.add(swingPivot);
-
     const chainMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85, roughness: 0.2 });
     [-1.05, 1.05].forEach(cx => {
       const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 5.5, 8), chainMat);
       chain.position.set(cx, -2.75, 0);
       swingPivot.add(chain);
     });
-
-    const swingSeat = new THREE.Mesh(
-      new THREE.BoxGeometry(2.5, 0.22, 1.1),
-      new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.45 })
-    );
+    const swingSeat = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.22, 1.1), pillarMat);
     swingSeat.position.set(0, -5.5, 0);
-    swingSeat.castShadow = true;
     swingPivot.add(swingSeat);
-
     const swingSeatAnchor = new THREE.Object3D();
     swingSeatAnchor.position.set(0, -5.38, 0);
     swingPivot.add(swingSeatAnchor);
-
-    const swingHitbox = new THREE.Mesh(
-      new THREE.BoxGeometry(7.2, 8.2, 5.5),
-      new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
-    );
+    const swingHitbox = new THREE.Mesh(new THREE.BoxGeometry(7.2, 8.2, 5.5), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));
     swingHitbox.position.y = 4.0;
     swingGroup.add(swingHitbox);
-
-    const swingSign = this._createAttractionSign('🎠 ЗИМОВІ ГОЙДАЛКИ', 'rgba(15, 23, 42, 0.88)', '#fbbf24');
-    swingSign.position.set(0, 8.8, 0);
+    const swingSign = this._createAttractionSign('🎠 ЗИМОВІ ГОЙДАЛКИ', 'rgba(15, 23, 42, 0.9)', '#fbbf24');
+    swingSign.position.set(0, 8.9, 0);
     swingGroup.add(swingSign);
 
-    const swingState = {
-      amplitude: 0.14,
-      targetAmp: 0.14,
-      boostUntil: 0,
-      phaseOffset: 0
-    };
-
+    const swingState = { amplitude: 0.14, targetAmp: 0.14, boostUntil: 0 };
     this.attractions.push({
-      id: 'swing',
-      name: '🎠 Зимові гойдалки',
-      group: swingGroup,
-      seatAnchor: swingSeatAnchor,
-      exitPos: new THREE.Vector3(parkX + 22 - 4.5, 0, parkZ + 1),
-      state: swingState,
+      id: 'swing', name: '🎠 Зимові гойдалки', group: swingGroup, seatAnchor: swingSeatAnchor,
+      exitPos: new THREE.Vector3(parkX + 22 - 4.5, 0, parkZ - 40 + 2), state: swingState,
       update: (elapsedTime, nowMs) => {
-        if (swingState.boostUntil > nowMs) {
-          swingState.targetAmp = 1.08;
-        } else if (swingState.occupied) {
-          swingState.targetAmp = 0.56;
-        } else {
-          swingState.targetAmp = 0.14;
-        }
+        swingState.targetAmp = swingState.boostUntil > nowMs ? 1.1 : (swingState.occupied ? 0.56 : 0.14);
         swingState.amplitude += (swingState.targetAmp - swingState.amplitude) * 0.04;
         swingPivot.rotation.x = Math.sin(elapsedTime * 2.65) * swingState.amplitude;
       }
     });
 
-    // ===== ATTRACTION 3: HOLIDAY CAROUSEL ('carousel') =====
-    const carouselGroup = new THREE.Group();
-    carouselGroup.position.set(0, 0, 24);
-    carouselGroup.userData.attractionId = 'carousel';
-    park.add(carouselGroup);
+    // Pirate / Holiday Pendulum Boat Swing ('swing_boat')
+    const boatGroup = new THREE.Group();
+    boatGroup.position.set(-22, 0, -40);
+    boatGroup.rotation.y = 0.35;
+    boatGroup.userData.attractionId = 'swing_boat';
+    park.add(boatGroup);
 
-    const deck = new THREE.Mesh(
-      new THREE.CylinderGeometry(6.4, 6.8, 0.5, 28),
-      new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.4 })
-    );
-    deck.position.y = 0.25;
-    deck.receiveShadow = true;
-    carouselGroup.add(deck);
+    [-3.6, 3.6].forEach(bx => {
+      const l1 = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 9.2, 10), goldMat);
+      l1.position.set(bx, 4.3, -1.4);
+      l1.rotation.x = 0.28;
+      const l2 = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 9.2, 10), goldMat);
+      l2.position.set(bx, 4.3, 1.4);
+      l2.rotation.x = -0.28;
+      boatGroup.add(l1, l2);
+    });
+    const boatAxle = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 8.2, 12), pillarMat);
+    boatAxle.rotation.z = Math.PI / 2;
+    boatAxle.position.y = 8.6;
+    boatGroup.add(boatAxle);
 
-    const centerPole = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.8, 6.0, 16), goldMat);
-    centerPole.position.y = 3.2;
-    carouselGroup.add(centerPole);
+    const boatPivot = new THREE.Group();
+    boatPivot.position.set(0, 8.6, 0);
+    boatGroup.add(boatPivot);
+    [-1.8, 1.8].forEach(sz => {
+      const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 6.4, 8), chainMat);
+      strut.position.set(0, -3.2, sz * 0.45);
+      boatPivot.add(strut);
+    });
+    const hull = new THREE.Mesh(new THREE.BoxGeometry(5.6, 1.3, 2.2), woodMat);
+    hull.position.set(0, -6.5, 0);
+    hull.castShadow = true;
+    const hullTrim = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.25, 2.35), goldMat);
+    hullTrim.position.set(0, -5.9, 0);
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 3.4, 8), goldMat);
+    mast.position.set(0, -4.4, 0);
+    const sail = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.0, 2.2), pillarMat);
+    sail.position.set(0, -4.1, 0);
+    boatPivot.add(hull, hullTrim, mast, sail);
 
-    const canopyCone = new THREE.Mesh(
-      new THREE.ConeGeometry(7.0, 3.0, 16),
-      new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.45 })
-    );
-    canopyCone.position.y = 7.4;
-    canopyCone.castShadow = true;
-    carouselGroup.add(canopyCone);
+    // Garland bulbs along the holiday boat hull!
+    this._addFestoonBetween(boatPivot, new THREE.Vector3(-2.7, -5.85, 1.15), new THREE.Vector3(2.7, -5.85, 1.15), 0.22, 6);
+    this._addFestoonBetween(boatPivot, new THREE.Vector3(-2.7, -5.85, -1.15), new THREE.Vector3(2.7, -5.85, -1.15), 0.22, 6);
 
-    const canopyTrim = new THREE.Mesh(new THREE.TorusGeometry(6.9, 0.22, 8, 28), goldMat);
-    canopyTrim.rotation.x = Math.PI / 2;
-    canopyTrim.position.y = 5.95;
-    carouselGroup.add(canopyTrim);
+    const boatSeatAnchor = new THREE.Object3D();
+    boatSeatAnchor.position.set(-1.1, -5.8, 0);
+    boatSeatAnchor.rotation.y = Math.PI / 2;
+    boatPivot.add(boatSeatAnchor);
 
-    const carouselRotor = new THREE.Group();
-    carouselGroup.add(carouselRotor);
+    const boatHitbox = new THREE.Mesh(new THREE.BoxGeometry(8.5, 9.6, 6.0), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));
+    boatHitbox.position.y = 4.8;
+    boatGroup.add(boatHitbox);
+    const boatSign = this._createAttractionSign('⛵ НОВОРІЧНИЙ ЧОВЕН-ГОЙДАЛКА', 'rgba(15, 23, 42, 0.9)', '#fb7185');
+    boatSign.position.set(0, 10.6, 0);
+    boatGroup.add(boatSign);
 
-    const horseCols = [0xf43f5e, 0x3b82f6, 0x10b981, 0xa855f7];
-    const carouselSeats = [];
-    let carouselSeatAnchor = null;
-    for (let i = 0; i < 4; i++) {
-      const a = (i / 4) * Math.PI * 2;
-      const sx = Math.cos(a) * 4.4;
-      const sz = Math.sin(a) * 4.4;
-
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 5.6, 8), goldMat);
-      pole.position.set(sx, 3.2, sz);
-      carouselRotor.add(pole);
-
-      const seatPod = new THREE.Group();
-      seatPod.position.set(sx, 1.3, sz);
-      seatPod.rotation.y = -a + Math.PI / 2;
-      const body = new THREE.Mesh(
-        new THREE.BoxGeometry(1.2, 0.7, 1.8),
-        new THREE.MeshStandardMaterial({ color: horseCols[i], roughness: 0.35 })
-      );
-      const head = new THREE.Mesh(
-        new THREE.SphereGeometry(0.42, 10, 10),
-        new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.4 })
-      );
-      head.position.set(0, 0.65, 0.65);
-      seatPod.add(body, head);
-      carouselRotor.add(seatPod);
-
-      const anch = new THREE.Object3D();
-      anch.position.set(0, 0.42, -0.1);
-      seatPod.add(anch);
-      if (i === 0) carouselSeatAnchor = anch;
-      carouselSeats.push({ pod: seatPod, phase: i * 1.5 });
-    }
-
-    const carouselHitbox = new THREE.Mesh(
-      new THREE.CylinderGeometry(7.2, 7.2, 8.5, 12),
-      new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
-    );
-    carouselHitbox.position.y = 4.25;
-    carouselGroup.add(carouselHitbox);
-
-    const carouselSign = this._createAttractionSign('🎡 НОВОРІЧНА КАРУСЕЛЬ', 'rgba(15, 23, 42, 0.88)', '#f472b6');
-    carouselSign.position.set(0, 10.1, 0);
-    carouselGroup.add(carouselSign);
-
-    const carouselState = {
-      speed: 0.008,
-      boostUntil: 0,
-      paused: false
-    };
-
+    const boatState = { amplitude: 0.12, targetAmp: 0.12, boostUntil: 0 };
     this.attractions.push({
-      id: 'carousel',
-      name: '🎡 Новорічна карусель',
-      group: carouselGroup,
-      seatAnchor: carouselSeatAnchor,
-      exitPos: new THREE.Vector3(parkX + 8.5, 0, parkZ + 24),
-      state: carouselState,
+      id: 'swing_boat', name: '⛵ Новорічний човен-гойдалка', group: boatGroup, seatAnchor: boatSeatAnchor,
+      exitPos: new THREE.Vector3(parkX - 22 + 5.2, 0, parkZ - 40 + 2), state: boatState,
       update: (elapsedTime, nowMs) => {
-        const targetSpeed = carouselState.paused
-          ? 0
-          : (carouselState.boostUntil > nowMs ? 0.036 : 0.011);
-        carouselState.speed += (targetSpeed - carouselState.speed) * 0.05;
-        carouselRotor.rotation.y += carouselState.speed;
-        carouselSeats.forEach(s => {
-          s.pod.position.y = 1.4 + Math.sin(elapsedTime * 2.5 + s.phase) * 0.38;
-        });
+        boatState.targetAmp = boatState.boostUntil > nowMs ? 0.95 : (boatState.occupied ? 0.5 : 0.12);
+        boatState.amplitude += (boatState.targetAmp - boatState.amplitude) * 0.04;
+        boatPivot.rotation.z = Math.sin(elapsedTime * 2.1) * boatState.amplitude;
       }
     });
 
-    // ===== ATTRACTION 4: COZY CAMPFIRE & BENCH ('campfire') =====
+    // ===== 3 CAROUSELS WITH REAL GARLANDS =====
+    // Carousel 1: Grand Classic Holiday Carousel ('carousel') in center of park
+    const carouselGroup = new THREE.Group();
+    carouselGroup.position.set(0, 0, 8);
+    carouselGroup.userData.attractionId = 'carousel';
+    park.add(carouselGroup);
+
+    const deck = new THREE.Mesh(new THREE.CylinderGeometry(7.8, 8.2, 0.55, 32), new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.35 }));
+    deck.position.y = 0.28;
+    deck.receiveShadow = true;
+    carouselGroup.add(deck);
+    const centerPole = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 1.0, 6.8, 16), goldMat);
+    centerPole.position.y = 3.5;
+    carouselGroup.add(centerPole);
+
+    // Double-tier festive canopy with glowing garlands
+    const canopyCone = new THREE.Mesh(new THREE.ConeGeometry(8.5, 3.2, 20), pillarMat);
+    canopyCone.position.y = 8.2;
+    canopyCone.castShadow = true;
+    const canopyTopCrown = new THREE.Mesh(new THREE.ConeGeometry(3.5, 2.2, 16), goldMat);
+    canopyTopCrown.position.y = 10.2;
+    const canopyTrim = new THREE.Mesh(new THREE.TorusGeometry(8.4, 0.25, 10, 32), goldMat);
+    canopyTrim.rotation.x = Math.PI / 2;
+    canopyTrim.position.y = 6.65;
+    carouselGroup.add(canopyCone, canopyTopCrown, canopyTrim);
+
+    // Real chasing garlands around carousel roof & upper crown + warm point light!
+    this._addGarlandRing(carouselGroup, 8.45, 6.5, 32);
+    this._addGarlandRing(carouselGroup, 4.3, 8.4, 18);
+    const carouselGlow = new THREE.PointLight(0xffdd88, 2.2, 26);
+    carouselGlow.position.set(0, 5.5, 0);
+    carouselGroup.add(carouselGlow);
+
+    const carouselRotor = new THREE.Group();
+    carouselGroup.add(carouselRotor);
+    const horseCols = [0xf43f5e, 0x3b82f6, 0x10b981, 0xa855f7, 0xf59e0b, 0x06b6d4];
+    const carouselSeats = [];
+    let carouselSeatAnchor = null;
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      const sx = Math.cos(a) * 5.6;
+      const sz = Math.sin(a) * 5.6;
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 6.2, 8), goldMat);
+      pole.position.set(sx, 3.6, sz);
+      carouselRotor.add(pole);
+
+      const pod = new THREE.Group();
+      pod.position.set(sx, 1.5, sz);
+      pod.rotation.y = -a + Math.PI / 2;
+      const body = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.72, 1.9), new THREE.MeshStandardMaterial({ color: horseCols[i], roughness: 0.3 }));
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.45, 10, 10), new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.4 }));
+      head.position.set(0, 0.68, 0.7);
+      pod.add(body, head);
+      carouselRotor.add(pod);
+
+      const anch = new THREE.Object3D();
+      anch.position.set(0, 0.44, -0.1);
+      pod.add(anch);
+      if (i === 0) carouselSeatAnchor = anch;
+      carouselSeats.push({ pod, phase: i * 1.1 });
+    }
+
+    const carouselHitbox = new THREE.Mesh(new THREE.CylinderGeometry(8.5, 8.5, 9.5, 14), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));
+    carouselHitbox.position.y = 4.7;
+    carouselGroup.add(carouselHitbox);
+    const carouselSign = this._createAttractionSign('🎡 СВЯТКОВА КАРУСЕЛЬ З ГІРЛЯНДАМИ', 'rgba(15, 23, 42, 0.9)', '#f472b6');
+    carouselSign.position.set(0, 11.8, 0);
+    carouselGroup.add(carouselSign);
+
+    const carouselState = { speed: 0.009, boostUntil: 0 };
+    this.attractions.push({
+      id: 'carousel', name: '🎡 Святкова карусель', group: carouselGroup, seatAnchor: carouselSeatAnchor,
+      exitPos: new THREE.Vector3(parkX + 9.6, 0, parkZ + 8), state: carouselState,
+      update: (elapsedTime, nowMs) => {
+        const target = carouselState.boostUntil > nowMs ? 0.036 : 0.011;
+        carouselState.speed += (target - carouselState.speed) * 0.05;
+        carouselRotor.rotation.y += carouselState.speed;
+        carouselSeats.forEach(s => { s.pod.position.y = 1.55 + Math.sin(elapsedTime * 2.6 + s.phase) * 0.42; });
+      }
+    });
+
+    // Carousel 2: Flying Chain Carousel ('carousel_chain')
+    const chainCarGroup = new THREE.Group();
+    chainCarGroup.position.set(46, 0, 22);
+    chainCarGroup.userData.attractionId = 'carousel_chain';
+    park.add(chainCarGroup);
+
+    const ccBase = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 4.8, 0.6, 20), whiteMat);
+    ccBase.position.y = 0.3;
+    const ccTower = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.3, 9.6, 14), pillarMat);
+    ccTower.position.y = 5.1;
+    ccTower.castShadow = true;
+    chainCarGroup.add(ccBase, ccTower);
+
+    const ccRotor = new THREE.Group();
+    ccRotor.position.y = 9.8;
+    chainCarGroup.add(ccRotor);
+
+    const ccCrown = new THREE.Mesh(new THREE.CylinderGeometry(5.6, 5.2, 0.85, 20), goldMat);
+    ccCrown.position.y = 0.2;
+    const ccCone = new THREE.Mesh(new THREE.ConeGeometry(5.8, 2.2, 20), pillarMat);
+    ccCone.position.y = 1.6;
+    ccRotor.add(ccCrown, ccCone);
+    this._addGarlandRing(ccRotor, 5.65, -0.2, 24);
+
+    const chainSwingArms = [];
+    let chainSeatAnchor = null;
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      const armPivot = new THREE.Group();
+      armPivot.position.set(Math.cos(a) * 5.0, -0.2, Math.sin(a) * 5.0);
+      armPivot.rotation.y = -a + Math.PI / 2;
+
+      const hanger = new THREE.Group();
+      const wire = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 6.2, 6), chainMat);
+      wire.position.y = -3.1;
+      const seat = new THREE.Mesh(
+        new THREE.BoxGeometry(1.1, 0.2, 1.0),
+        new THREE.MeshStandardMaterial({ color: horseCols[i], roughness: 0.35 })
+      );
+      seat.position.y = -6.2;
+      hanger.add(wire, seat);
+      armPivot.add(hanger);
+      ccRotor.add(armPivot);
+
+      const anch = new THREE.Object3D();
+      anch.position.set(0, -6.05, 0);
+      hanger.add(anch);
+      if (i === 0) chainSeatAnchor = anch;
+      chainSwingArms.push(hanger);
+    }
+
+    const ccHitbox = new THREE.Mesh(new THREE.CylinderGeometry(7.5, 7.5, 11.5, 12), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));
+    ccHitbox.position.y = 5.7;
+    chainCarGroup.add(ccHitbox);
+    const ccSign = this._createAttractionSign('⛓️ ЛАНЦЮГОВА КАРУСЕЛЬ-ВИХОР', 'rgba(15, 23, 42, 0.9)', '#22d3ee');
+    ccSign.position.set(0, 13.0, 0);
+    chainCarGroup.add(ccSign);
+
+    const ccState = { speed: 0.016, boostUntil: 0, tilt: 0.25 };
+    this.attractions.push({
+      id: 'carousel_chain', name: '⛓️ Ланцюгова карусель', group: chainCarGroup, seatAnchor: chainSeatAnchor,
+      exitPos: new THREE.Vector3(parkX + 46 - 8.5, 0, parkZ + 22), state: ccState,
+      update: (elapsedTime, nowMs) => {
+        const target = ccState.boostUntil > nowMs ? 0.055 : 0.022;
+        ccState.speed += (target - ccState.speed) * 0.05;
+        ccRotor.rotation.y += ccState.speed;
+        const targetTilt = ccState.boostUntil > nowMs ? 0.62 : 0.26;
+        ccState.tilt += (targetTilt - ccState.tilt) * 0.05;
+        chainSwingArms.forEach(h => { h.rotation.z = ccState.tilt; });
+      }
+    });
+
+    // Carousel 3: Giant Illuminated Ferris Wheel ('ferris')
+    const ferrisGroup = new THREE.Group();
+    ferrisGroup.position.set(0, 0, 48);
+    ferrisGroup.userData.attractionId = 'ferris';
+    park.add(ferrisGroup);
+
+    const steelMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.65, roughness: 0.3 });
+    [-2.4, 2.4].forEach(fz => {
+      const legL = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.36, 13.8, 10), steelMat);
+      legL.position.set(-3.8, 6.4, fz);
+      legL.rotation.z = -0.28;
+      const legR = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.36, 13.8, 10), steelMat);
+      legR.position.set(3.8, 6.4, fz);
+      legR.rotation.z = 0.28;
+      ferrisGroup.add(legL, legR);
+    });
+    const ferrisAxle = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 5.6, 12), goldMat);
+    ferrisAxle.rotation.x = Math.PI / 2;
+    ferrisAxle.position.y = 12.6;
+    ferrisGroup.add(ferrisAxle);
+
+    const ferrisWheel = new THREE.Group();
+    ferrisWheel.position.y = 12.6;
+    ferrisGroup.add(ferrisWheel);
+
+    const wheelRadius = 10.2;
+    [-1.4, 1.4].forEach(fz => {
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(wheelRadius, 0.22, 10, 36), goldMat);
+      rim.position.z = fz;
+      ferrisWheel.add(rim);
+    });
+
+    // 32 bright garland lights around BOTH sides of the Ferris Wheel rim!
+    const rimBulbGeo = new THREE.SphereGeometry(0.2, 8, 8);
+    const rimCols = [0xfef08a, 0xef4444, 0x22d3ee, 0xf472b6, 0x4ade80];
+    for (let i = 0; i < 32; i++) {
+      const a = (i / 32) * Math.PI * 2;
+      const col = rimCols[i % rimCols.length];
+      [-1.55, 1.55].forEach(fz => {
+        const b = new THREE.Mesh(
+          rimBulbGeo,
+          new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 2.3 })
+        );
+        b.position.set(Math.cos(a) * wheelRadius, Math.sin(a) * wheelRadius, fz);
+        ferrisWheel.add(b);
+        this.parkLights.push({ mesh: b, phase: i * 0.35 });
+      });
+    }
+
+    const ferrisCabins = [];
+    let ferrisSeatAnchor = null;
+    const cabinCols = [0xef4444, 0x3b82f6, 0x10b981, 0xf59e0b, 0xa855f7, 0xec4899, 0x06b6d4, 0xfacc15];
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      const cx = Math.cos(a) * wheelRadius;
+      const cy = Math.sin(a) * wheelRadius;
+
+      // Spoke bar
+      const spoke = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, wheelRadius, 6), steelMat);
+      spoke.position.set(cx * 0.5, cy * 0.5, 0);
+      spoke.rotation.z = a - Math.PI / 2;
+      ferrisWheel.add(spoke);
+
+      const cabin = new THREE.Group();
+      cabin.position.set(cx, cy, 0);
+      const cabBox = new THREE.Mesh(
+        new THREE.BoxGeometry(2.1, 1.8, 2.0),
+        new THREE.MeshStandardMaterial({ color: cabinCols[i], emissive: cabinCols[i], emissiveIntensity: 0.25, roughness: 0.35 })
+      );
+      cabBox.position.y = -1.2;
+      const cabRoof = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.22, 2.2), goldMat);
+      cabRoof.position.y = -0.25;
+      cabin.add(cabBox, cabRoof);
+
+      const anch = new THREE.Object3D();
+      anch.position.set(0, -1.6, 0);
+      cabin.add(anch);
+      if (i === 6) ferrisSeatAnchor = anch; // starts near the bottom!
+      ferrisWheel.add(cabin);
+      ferrisCabins.push(cabin);
+    }
+
+    const ferrisHitbox = new THREE.Mesh(new THREE.CylinderGeometry(11.5, 11.5, 4.5, 14), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));
+    ferrisHitbox.rotation.x = Math.PI / 2;
+    ferrisHitbox.position.y = 12.6;
+    ferrisGroup.add(ferrisHitbox);
+    const ferrisSign = this._createAttractionSign('🎡 КОЛЕСО ОГЛЯДУ (СІДАЙ У КАБІНКУ!)', 'rgba(15, 23, 42, 0.92)', '#fde047');
+    ferrisSign.scale.set(7.5, 1.4, 1);
+    ferrisSign.position.set(0, 24.8, 0);
+    ferrisGroup.add(ferrisSign);
+
+    const ferrisState = { speed: 0.0045, boostUntil: 0 };
+    this.attractions.push({
+      id: 'ferris', name: '🎡 Колесо огляду', group: ferrisGroup, seatAnchor: ferrisSeatAnchor,
+      exitPos: new THREE.Vector3(parkX + 8.5, 0, parkZ + 48 - 4), state: ferrisState,
+      update: (elapsedTime, nowMs) => {
+        const target = ferrisState.boostUntil > nowMs ? 0.016 : 0.0045;
+        ferrisState.speed += (target - ferrisState.speed) * 0.05;
+        ferrisWheel.rotation.z += ferrisState.speed;
+        ferrisCabins.forEach(c => { c.rotation.z = -ferrisWheel.rotation.z; });
+      }
+    });
+
+    // ===== COZY CAMPFIRE & BENCH ('campfire') =====
     const fireGroup = new THREE.Group();
-    fireGroup.position.set(0, 0, -14);
+    fireGroup.position.set(0, 0, -20);
     fireGroup.userData.attractionId = 'campfire';
     park.add(fireGroup);
 
@@ -1637,8 +2082,6 @@ class AdventScene3D {
       st.scale.set(1.2, 0.7, 1.2);
       fireGroup.add(st);
     }
-
-    // Crossed firewood logs
     [0.4, -0.4, 1.6].forEach(ry => {
       const log = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, 2.0, 8), woodMat);
       log.rotation.z = Math.PI / 2;
@@ -1647,29 +2090,20 @@ class AdventScene3D {
       fireGroup.add(log);
     });
 
-    // Animated 3D Flame Cones + Warm Fire Light
-    const flameOuter = new THREE.Mesh(
-      new THREE.ConeGeometry(0.7, 1.8, 10),
-      new THREE.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.85 })
-    );
+    const flameOuter = new THREE.Mesh(new THREE.ConeGeometry(0.72, 1.85, 10), new THREE.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.85 }));
     flameOuter.position.y = 1.1;
-    const flameInner = new THREE.Mesh(
-      new THREE.ConeGeometry(0.42, 1.25, 10),
-      new THREE.MeshBasicMaterial({ color: 0xfef08a })
-    );
+    const flameInner = new THREE.Mesh(new THREE.ConeGeometry(0.42, 1.25, 10), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
     flameInner.position.y = 0.9;
     fireGroup.add(flameOuter, flameInner);
 
-    const fireLight = new THREE.PointLight(0xff7b00, 2.5, 22);
+    const fireLight = new THREE.PointLight(0xff7b00, 2.6, 22);
     fireLight.position.set(0, 2.2, 0);
     fireGroup.add(fireLight);
 
-    // Cozy Wooden Bench facing the campfire
     const bench = new THREE.Group();
     bench.position.set(0, 0, -3.4);
     const bSeat = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.2, 1.1), woodMat);
     bSeat.position.y = 0.65;
-    bSeat.castShadow = true;
     const bBack = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.85, 0.18), woodMat);
     bBack.position.set(0, 1.15, -0.46);
     const bLeg1 = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.65, 0.9), woodMat);
@@ -1677,37 +2111,37 @@ class AdventScene3D {
     const bLeg2 = bLeg1.clone();
     bLeg2.position.x = 1.35;
     bench.add(bSeat, bBack, bLeg1, bLeg2);
-
     const benchSeatAnchor = new THREE.Object3D();
     benchSeatAnchor.position.set(0, 0.78, 0.08);
     bench.add(benchSeatAnchor);
     fireGroup.add(bench);
 
-    const fireHitbox = new THREE.Mesh(
-      new THREE.CylinderGeometry(4.5, 4.5, 4.5, 10),
-      new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
-    );
+    const fireHitbox = new THREE.Mesh(new THREE.CylinderGeometry(4.5, 4.5, 4.5, 10), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));
     fireHitbox.position.set(0, 2.2, -1.6);
     fireGroup.add(fireHitbox);
-
-    const fireSign = this._createAttractionSign('🔥 ВОГНИЩЕ, КАКАО І ЛАВОЧКА', 'rgba(15, 23, 42, 0.88)', '#fb923c');
+    const fireSign = this._createAttractionSign('🔥 ВОГНИЩЕ, КАКАО І МАРШМЕЛОУ', 'rgba(15, 23, 42, 0.9)', '#fb923c');
     fireSign.position.set(0, 4.4, -1.5);
     fireGroup.add(fireSign);
 
     this.attractions.push({
-      id: 'campfire',
-      name: '🔥 Лавочка біля багаття',
-      group: fireGroup,
-      seatAnchor: benchSeatAnchor,
-      exitPos: new THREE.Vector3(parkX + 3.2, 0, parkZ - 14 - 4.2),
-      state: {},
+      id: 'campfire', name: '🔥 Лавочка біля багаття', group: fireGroup, seatAnchor: benchSeatAnchor,
+      exitPos: new THREE.Vector3(parkX + 3.2, 0, parkZ - 20 - 4.2), state: {},
       update: (elapsedTime) => {
-        const flicker = 0.88 + Math.sin(elapsedTime * 14) * 0.14 + Math.cos(elapsedTime * 23) * 0.08;
-        flameOuter.scale.set(1, flicker, 1);
+        flameOuter.scale.set(1, 0.88 + Math.sin(elapsedTime * 14) * 0.14 + Math.cos(elapsedTime * 23) * 0.08, 1);
         flameInner.scale.set(1, 0.9 + Math.cos(elapsedTime * 18) * 0.16, 1);
         fireLight.intensity = 2.1 + Math.sin(elapsedTime * 12) * 0.55;
       }
     });
+
+    // ===== 5 FESTIVE FOOD COURT STALLS =====
+    const foodStalls = [
+      { lx: -20, lz: 10, rotY: 0.6, color: 0xef4444, food: 'pizza', signText: '🍕 ПІЦА & ХОТ-ДОГИ 🌭' },
+      { lx: 20, lz: 10, rotY: -0.6, color: 0xec4899, food: 'donuts', signText: '🍩 ПОНЧИКИ & ВАФЛІ 🧇' },
+      { lx: -26, lz: 44, rotY: 2.35, color: 0xf59e0b, food: 'popcorn', signText: '🍿 ПОПКОРН & СОЛ. ВАТА 🍭' },
+      { lx: 26, lz: 44, rotY: -2.35, color: 0x0ea5e9, food: 'cocoa', signText: '☕ ГАРЯЧИЙ ШОКОЛАД 🧁' },
+      { lx: 0, lz: -54, rotY: 0.0, color: 0x10b981, food: 'burgers', signText: '🍔 БУРГЕРИ & КАРТОПЛЯ ФРІ 🍟' }
+    ];
+    foodStalls.forEach(st => this._buildFoodStall(park, st));
   }
 
   createVillageNPCs() {
@@ -2169,9 +2603,9 @@ class AdventScene3D {
 
   flyToPark(onComplete) {
     this.flyCameraTo(
-      new THREE.Vector3(0, 26, 186),
-      new THREE.Vector3(0, 3, 126),
-      1400,
+      new THREE.Vector3(0, 44, 260),
+      new THREE.Vector3(0, 5, 152),
+      1500,
       onComplete
     );
   }
@@ -2281,10 +2715,10 @@ class AdventScene3D {
     if (this._camKeys.has('right'))   delta.addScaledVector(camRight, speed);
 
     if (delta.lengthSq() > 0) {
-      // Clamp within expanded terrain & amusement park bounds (radius ~200)
+      // Clamp within expanded terrain & mega amusement park bounds (radius ~252)
       const newTarget = this.controls.target.clone().add(delta);
       const dist = Math.sqrt(newTarget.x * newTarget.x + newTarget.z * newTarget.z);
-      if (dist < 200) {
+      if (dist < 252) {
         this.controls.target.add(delta);
         this.camera.position.add(delta);
       }
@@ -2549,6 +2983,15 @@ class AdventScene3D {
       const s = 0.92 + wave * 0.36;
       light.mesh.scale.set(s, s, s);
     });
+
+    // 3.5. Amusement Park real-life chasing garlands
+    if (this.parkLights && this.parkLights.length > 0) {
+      for (let i = 0; i < this.parkLights.length; i++) {
+        const pl = this.parkLights[i];
+        const wave = 0.5 + 0.5 * Math.sin(elapsedTime * 5.2 - pl.phase);
+        pl.mesh.material.emissiveIntensity = 0.75 + wave * 2.55;
+      }
+    }
 
     // 4. Star on tree spin + glowing halo + orbiting festive light
     if (this.starMesh) {

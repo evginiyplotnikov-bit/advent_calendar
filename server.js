@@ -415,8 +415,8 @@ function handleClientMessage(client, msg) {
 
     case 'move':
       if (typeof msg.x === 'number' && typeof msg.z === 'number') {
-        client.x = Math.max(-198, Math.min(198, msg.x));
-        client.z = Math.max(-198, Math.min(198, msg.z));
+        client.x = Math.max(-248, Math.min(248, msg.x));
+        client.z = Math.max(-248, Math.min(248, msg.z));
 
         broadcast({
           type: 'player_moved',
@@ -429,7 +429,12 @@ function handleClientMessage(client, msg) {
 
     case 'player_ride': {
       if (!client.joined) return;
-      const allowedRides = new Set(['sled', 'swing', 'carousel', 'campfire']);
+      const allowedRides = new Set([
+        'sled', 'sled_turbo', 'tube_slide',
+        'swing', 'swing_boat',
+        'carousel', 'carousel_chain', 'ferris',
+        'campfire'
+      ]);
       const allowedActions = new Set(['sit', 'boost', 'trick', 'bell', 'cocoa', 'marshmallow', 'warm', 'leave']);
       const rideId = allowedRides.has(msg.rideId) ? msg.rideId : null;
       const action = allowedActions.has(msg.action) ? msg.action : 'sit';
