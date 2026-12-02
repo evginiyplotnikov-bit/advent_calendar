@@ -1990,6 +1990,76 @@ input:checked + .slider:before {
   border-color: rgba(52, 211, 153, 0.35);
 }
 
+.proof-file-badge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: rgba(16, 185, 129, 0.16);
+  border: 1px solid rgba(52, 211, 153, 0.45);
+  color: #a7f3d0;
+  font-size: 0.84rem;
+  font-weight: 700;
+  width: 100%;
+  box-sizing: border-box;
+  word-break: break-word;
+}
+
+.admin-award-box {
+  padding: 12px;
+  border-radius: 14px;
+  background: rgba(245, 158, 11, 0.1);
+  border: 1px solid rgba(251, 191, 36, 0.35);
+}
+
+.admin-award-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.admin-award-grid input[type="text"] {
+  flex: 1 1 160px;
+}
+
+.admin-award-grid select {
+  flex: 1 1 155px;
+}
+
+.btn-award-nick {
+  background: rgba(245, 158, 11, 0.2);
+  border: 1px solid rgba(251, 191, 36, 0.5);
+  color: #fde047;
+  padding: 5px 10px;
+  border-radius: 8px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.btn-award-nick:hover {
+  background: rgba(245, 158, 11, 0.36);
+}
+
+.btn-admin-reassign {
+  background: rgba(168, 85, 247, 0.22);
+  border: 1px solid rgba(192, 132, 252, 0.5);
+  color: #e9d5ff;
+  padding: 6px 12px;
+  border-radius: 8px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.btn-admin-reassign:hover {
+  background: rgba(168, 85, 247, 0.38);
+}
+
 @media (max-width: 600px) {
   .player-action-menu {
     left: 50% !important;

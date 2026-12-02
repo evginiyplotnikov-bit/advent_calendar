@@ -463,6 +463,88 @@ function handleClientMessage(client, msg) {
   }
 }
 
+async function processAndSaveSubmission({ studentName, avatar, day, xp, mediaData, mediaType, comment }, res) {
+  const cleanName = (studentName || '').trim().substring(0, 30);
+  const dayNum = parseInt(day, 10);
+  const xpNum = parseInt(xp, 10) || 50;
+  const cleanAvatar = avatar || '⭐';
+  const rawMedia = mediaData || '';
+  const resolvedType = mediaType || (rawMedia.startsWith('data:video/') ? 'video' : 'image');
+  const cleanComment = (comment || '').trim().substring(0, 500);
+  const isValidMedia = rawMedia.startsWith('data:image/') || rawMedia.startsWith('data:video/');
+
+  if (!cleanName || !dayNum || dayNum < 1 || dayNum > 31 || !isValidMedia) {
+    res.writeHead(400, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ success: false, error: 'Потрібне імʼя, день та файл звіту (фото або відео)' }));
+    return;
+  }
+
+  // Anti-cheat real-time verification (Kyiv time zone)
+  const kyiv = getKyivRealTime();
+  if (kyiv.activeAdventDay < dayNum) {
+    res.writeHead(403, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({
+      success: false,
+      error: `День ${dayNum} ще закритий! За реальним київським часом зараз ${kyiv.day}.${kyiv.month}. Переведення годинника на пристрої не розблокує завдання 😉`
+    }));
+    return;
+  }
+
+  const subs = loadSubmissions();
+  const existingIdx = subs.findIndex(
+    s => s.studentName.toLowerCase() === cleanName.toLowerCase() && s.day === dayNum
+  );
+
+  if (existingIdx !== -1 && subs[existingIdx].status === 'approved') {
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ success: true, submission: subs[existingIdx], alreadyApproved: true }));
+    return;
+  }
+
+  if (kyiv.activeAdventDay > dayNum) {
+    res.writeHead(403, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({
+      success: false,
+      missed: true,
+      error: `Час здачі за День ${dayNum} вже минув! Пропущені завдання за попередні дні здавати не можна (зараз ${kyiv.day}.${kyiv.month} за київським часом).`
+    }));
+    return;
+  }
+
+  const submission = {
+    id: existingIdx !== -1 ? subs[existingIdx].id : ('sub_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6)),
+    studentName: cleanName,
+    avatar: cleanAvatar,
+    day: dayNum,
+    xp: xpNum,
+    mediaType: resolvedType,
+    mediaData: rawMedia,
+    comment: cleanComment,
+    status: 'pending',
+    submittedAt: new Date().toISOString(),
+    reviewedAt: null,
+    rejectReason: ''
+  };
+
+  await db.upsertSubmissionAsync(submission);
+
+  // Notify connected clients (e.g. open Admin panel)
+  broadcast({
+    type: 'new_submission',
+    studentName: cleanName,
+    avatar: cleanAvatar,
+    day: dayNum,
+    mediaType: resolvedType,
+    comment: cleanComment
+  });
+
+  res.writeHead(200, { 'Content-Type': 'application/json' });
+  res.end(JSON.stringify({
+    success: true,
+    submission: { ...submission, mediaData: undefined, imageData: undefined }
+  }));
+}
+
 // HTTP Server
 const server = http.createServer((req, res) => {
   const urlObj = new URL(req.url, `http://${req.headers.host}`);
@@ -555,6 +637,58 @@ const server = http.createServer((req, res) => {
     return;
   }
 
+  // REST API: Binary raw upload for large mobile videos & photos (avoids browser base64 OOM)
+  if (pathname === '/api/submissions/raw' && req.method === 'POST') {
+    const chunks = [];
+    let totalBytes = 0;
+    let tooLarge = false;
+
+    req.on('data', chunk => {
+      totalBytes += chunk.length;
+      if (totalBytes > 28 * 1024 * 1024) {
+        tooLarge = true;
+        res.writeHead(413, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: false, error: 'Файл занадто великий (максимум 25 МБ)' }));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+
+    req.on('end', async () => {
+      if (tooLarge) return;
+      try {
+        const decodeHeader = (name) => {
+          const val = req.headers[name] || '';
+          try { return decodeURIComponent(String(val)); } catch { return String(val); }
+        };
+        const studentName = decodeHeader('x-student-name');
+        const avatar = decodeHeader('x-avatar') || '⭐';
+        const day = req.headers['x-day'];
+        const xp = req.headers['x-xp'];
+        const comment = decodeHeader('x-comment');
+        const mediaType = (req.headers['x-media-type'] || 'video').toLowerCase() === 'image' ? 'image' : 'video';
+        let mimeType = (decodeHeader('x-mime-type') || req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
+        if (!mimeType.startsWith('image/') && !mimeType.startsWith('video/')) {
+          mimeType = mediaType === 'image' ? 'image/jpeg' : 'video/mp4';
+        }
+        const buf = Buffer.concat(chunks);
+        if (buf.length === 0) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ success: false, error: 'Порожній файл' }));
+          return;
+        }
+        const mediaData = `data:${mimeType};base64,${buf.toString('base64')}`;
+        await processAndSaveSubmission({ studentName, avatar, day, xp, mediaData, mediaType, comment }, res);
+      } catch (err) {
+        console.error('Raw submission upload error:', err);
+        res.writeHead(500, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: false, error: 'Помилка обробки файлу на сервері' }));
+      }
+    });
+    return;
+  }
+
   // REST API: Student submits screenshot or video proof with comment for a day
   if (pathname === '/api/submissions' && req.method === 'POST') {
     let body = '';
@@ -573,86 +707,15 @@ const server = http.createServer((req, res) => {
       if (tooLarge) return;
       try {
         const data = JSON.parse(body);
-        const studentName = (data.studentName || '').trim().substring(0, 30);
-        const day = parseInt(data.day, 10);
-        const xp = parseInt(data.xp, 10) || 50;
-        const avatar = data.avatar || '⭐';
-        const mediaData = data.mediaData || data.imageData || '';
-        const mediaType = data.mediaType || (mediaData.startsWith('data:video/') ? 'video' : 'image');
-        const comment = (data.comment || '').trim().substring(0, 500);
-
-        const isValidMedia = mediaData.startsWith('data:image/') || mediaData.startsWith('data:video/');
-
-        if (!studentName || !day || day < 1 || day > 31 || !isValidMedia) {
-          res.writeHead(400, { 'Content-Type': 'application/json' });
-          res.end(JSON.stringify({ success: false, error: 'Потрібне імʼя, день та файл звіту (фото або відео)' }));
-          return;
-        }
-
-        // Anti-cheat real-time verification (Kyiv time zone)
-        const kyiv = getKyivRealTime();
-        if (kyiv.activeAdventDay < day) {
-          res.writeHead(403, { 'Content-Type': 'application/json' });
-          res.end(JSON.stringify({
-            success: false,
-            error: `День ${day} ще закритий! За реальним київським часом зараз ${kyiv.day}.${kyiv.month}. Переведення годинника на пристрої не розблокує завдання 😉`
-          }));
-          return;
-        }
-
-        const subs = loadSubmissions();
-        const existingIdx = subs.findIndex(
-          s => s.studentName.toLowerCase() === studentName.toLowerCase() && s.day === day
-        );
-
-        if (existingIdx !== -1 && subs[existingIdx].status === 'approved') {
-          res.writeHead(200, { 'Content-Type': 'application/json' });
-          res.end(JSON.stringify({ success: true, submission: subs[existingIdx], alreadyApproved: true }));
-          return;
-        }
-
-        if (kyiv.activeAdventDay > day) {
-          res.writeHead(403, { 'Content-Type': 'application/json' });
-          res.end(JSON.stringify({
-            success: false,
-            missed: true,
-            error: `Час здачі за День ${day} вже минув! Пропущені завдання за попередні дні здавати не можна (зараз ${kyiv.day}.${kyiv.month} за київським часом).`
-          }));
-          return;
-        }
-
-        const submission = {
-          id: existingIdx !== -1 ? subs[existingIdx].id : ('sub_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6)),
-          studentName,
-          avatar,
-          day,
-          xp,
-          mediaType,
-          mediaData,
-          comment,
-          status: 'pending',
-          submittedAt: new Date().toISOString(),
-          reviewedAt: null,
-          rejectReason: ''
-        };
-
-        await db.upsertSubmissionAsync(submission);
-
-        // Notify connected clients (e.g. open Admin panel)
-        broadcast({
-          type: 'new_submission',
-          studentName,
-          avatar,
-          day,
-          mediaType,
-          comment
-        });
-
-        res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({
-          success: true,
-          submission: { ...submission, mediaData: undefined, imageData: undefined }
-        }));
+        await processAndSaveSubmission({
+          studentName: data.studentName,
+          avatar: data.avatar,
+          day: data.day,
+          xp: data.xp,
+          mediaData: data.mediaData || data.imageData || '',
+          mediaType: data.mediaType,
+          comment: data.comment
+        }, res);
       } catch (err) {
         res.writeHead(400, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ success: false, error: 'Invalid JSON' }));
@@ -958,6 +1021,117 @@ const server = http.createServer((req, res) => {
           'Cache-Control': 'no-store'
         });
         res.end(JSON.stringify({ success: true, deleted, leaderboard }));
+      } catch (err) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: false, error: 'Invalid JSON' }));
+      }
+    });
+    return;
+  }
+
+  // REST API: Admin manually awards a day and/or XP to a student (e.g., video sent to wrong place/day)
+  if (pathname === '/api/admin/award' && req.method === 'POST') {
+    let body = '';
+    req.on('data', chunk => (body += chunk));
+    req.on('end', async () => {
+      try {
+        const data = JSON.parse(body);
+        const pin = req.headers['x-admin-pin'] || data.pin || '';
+        if (pin !== ADMIN_PIN) {
+          res.writeHead(401, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ success: false, error: 'Невірний ПІН-код адміна' }));
+          return;
+        }
+
+        const studentName = (data.studentName || '').trim().substring(0, 30);
+        if (!studentName) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ success: false, error: 'Не вказано імʼя учня' }));
+          return;
+        }
+
+        const dayNum = data.day ? parseInt(data.day, 10) : null;
+        if (dayNum !== null && (isNaN(dayNum) || dayNum < 1 || dayNum > 31)) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ success: false, error: 'Невірний номер дня (1..31)' }));
+          return;
+        }
+
+        const xpDelta = parseInt(data.xp, 10);
+        const awardXp = !isNaN(xpDelta) ? xpDelta : 50;
+
+        const profiles = loadProfiles();
+        const key = Object.keys(profiles).find(k => k.toLowerCase() === studentName.toLowerCase()) || studentName;
+        const prof = profiles[key] || {
+          name: studentName,
+          avatar: '⭐',
+          completedDays: [],
+          xp: 0
+        };
+        if (!Array.isArray(prof.completedDays)) prof.completedDays = [];
+
+        let dayNewlyAdded = false;
+        if (dayNum !== null && !prof.completedDays.includes(dayNum)) {
+          prof.completedDays.push(dayNum);
+          prof.completedDays.sort((a, b) => a - b);
+          dayNewlyAdded = true;
+        }
+
+        // Award XP if explicitly specified or if awarding a new day (or bonus XP without day)
+        if (dayNum === null || dayNewlyAdded || (!isNaN(xpDelta) && xpDelta > 0 && data.forceXp)) {
+          prof.xp = Math.max(0, (Number(prof.xp) || 0) + awardXp);
+        }
+        prof.updatedAt = new Date().toISOString();
+        await db.upsertProfileAsync(key, prof);
+
+        // If reassigning/closing an existing misplaced submission
+        if (data.sourceSubmissionId) {
+          const subs = loadSubmissions();
+          const srcSub = subs.find(s => s.id === data.sourceSubmissionId);
+          if (srcSub) {
+            srcSub.status = 'approved';
+            if (dayNum !== null) srcSub.day = dayNum;
+            srcSub.reviewedAt = new Date().toISOString();
+            srcSub.imageData = null;
+            srcSub.mediaData = null;
+            await db.upsertSubmissionAsync(srcSub);
+          }
+        }
+
+        for (const [, c] of clients) {
+          if (c.name && c.name.toLowerCase() === prof.name.toLowerCase()) {
+            c.completedCount = prof.completedDays.length;
+            if (dayNum !== null) {
+              broadcast({
+                type: 'task_completed_announce',
+                id: c.id,
+                name: c.name,
+                avatar: c.avatar,
+                day: dayNum,
+                xp: awardXp
+              });
+            }
+          }
+        }
+        broadcastRoster();
+
+        broadcast({
+          type: 'profile_awarded',
+          studentName: prof.name,
+          day: dayNum,
+          xp: awardXp,
+          completedDays: prof.completedDays,
+          totalXp: prof.xp
+        });
+
+        const updatedProfiles = loadProfiles();
+        const leaderboard = Object.values(updatedProfiles).sort((a, b) => (b.xp || 0) - (a.xp || 0));
+
+        res.writeHead(200, {
+          'Content-Type': 'application/json',
+          'Cache-Control': 'no-store'
+        });
+        res.end(JSON.stringify({ success: true, profile: prof, dayNewlyAdded, leaderboard }));
       } catch (err) {
         res.writeHead(400, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ success: false, error: 'Invalid JSON' }));

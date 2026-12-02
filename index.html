@@ -14,7 +14,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Comfortaa:wght@600;700&family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   
   <!-- Stylesheet -->
-  <link rel="stylesheet" href="css/style.css?v=20261201m">
+  <link rel="stylesheet" href="css/style.css?v=20261202a">
   
   <!-- Three.js + OrbitControls + Canvas Confetti via CDN -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -389,9 +389,10 @@
               <label for="modal-proof-input" class="btn-upload-proof">
                 <span>📎 Прикріпити фото, скріншот або відео</span>
               </label>
-              <div id="proof-preview-wrap" class="proof-preview-wrap" style="display: none;">
+              <div id="proof-preview-wrap" class="proof-preview-wrap" style="display: none; flex-direction: column; align-items: center; gap: 8px;">
                 <img id="proof-preview-img" style="display: none;" alt="Попередній перегляд фото/скріну" />
-                <video id="proof-preview-video" style="display: none;" controls playsinline></video>
+                <video id="proof-preview-video" style="display: none;" controls playsinline muted preload="metadata"></video>
+                <div id="proof-file-badge" class="proof-file-badge" style="display: none;"></div>
                 <button type="button" id="proof-clear-btn" class="proof-clear-btn" title="Видалити файл">✕</button>
               </div>
 
@@ -612,8 +613,23 @@
               <span id="admin-players-stats" style="font-size: 0.88rem; color: #fbbf24; font-weight: 700;">Усього в рейтингу: 0</span>
               <button id="admin-players-refresh-btn" class="btn-icon" style="padding: 6px 14px;">🔄 Оновити</button>
             </div>
+
+            <!-- Manual XP & Day Award Box (when student sent video to chat or wrong day) -->
+            <div class="admin-award-box">
+              <div style="font-size: 0.84rem; font-weight: 700; color: #fde047; margin-bottom: 6px;">
+                ⭐ Нарахувати досвід / зарахувати день вручну (якщо відео скинули не туди):
+              </div>
+              <div class="admin-award-grid">
+                <input type="text" id="admin-award-name" class="form-input" placeholder="Ім'я учня..." list="admin-award-names-list" style="padding: 7px 10px; font-size: 0.84rem;">
+                <datalist id="admin-award-names-list"></datalist>
+                <select id="admin-award-day" class="form-input" style="padding: 7px 10px; font-size: 0.84rem;"></select>
+                <input type="number" id="admin-award-xp" class="form-input" value="50" min="5" max="1000" step="5" title="Кількість XP" style="padding: 7px 10px; font-size: 0.84rem; width: 90px;">
+                <button id="admin-award-submit-btn" class="btn-admin-approve" style="padding: 8px 14px;">⭐ Нарахувати</button>
+              </div>
+            </div>
+
             <p style="font-size: 0.82rem; color: var(--text-muted); margin: 0;">
-              Тут можна видалити випадково створені або зайві нікнейми з рейтингу класу:
+              Тут також можна швидко додати XP/день конкретному учню або видалити зайві нікнейми:
             </p>
             <div id="admin-players-list" class="admin-submissions-list"></div>
           </div>
@@ -634,11 +650,11 @@
   <div id="toast">✨ Повідомлення</div>
 
   <!-- Scripts -->
-  <script src="js/days-data.js?v=20261201m"></script>
-  <script src="js/audio.js?v=20261201m"></script>
-  <script src="js/scene3d.js?v=20261201m"></script>
-  <script src="js/characters3d.js?v=20261201m"></script>
-  <script src="js/multiplayer.js?v=20261201m"></script>
-  <script src="js/app.js?v=20261201m"></script>
+  <script src="js/days-data.js?v=20261202a"></script>
+  <script src="js/audio.js?v=20261202a"></script>
+  <script src="js/scene3d.js?v=20261202a"></script>
+  <script src="js/characters3d.js?v=20261202a"></script>
+  <script src="js/multiplayer.js?v=20261202a"></script>
+  <script src="js/app.js?v=20261202a"></script>
 </body>
 </html>

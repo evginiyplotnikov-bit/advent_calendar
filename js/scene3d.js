@@ -58,13 +58,24 @@ class AdventScene3D {
     this.defaultLookAt = new THREE.Vector3(0, 2, 0);
     this.camera.position.copy(this.defaultCamPos);
 
-    // 3. Renderer
+    // 3. Renderer (mobile-friendly pixelRatio + WebGL context loss resilience)
+    const isMobileDevice = window.innerWidth <= 768 || /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
+    this._shadowMapSize = isMobileDevice ? 1024 : 2048;
+    this._contextLost = false;
+
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
     this.renderer.setSize(width, height);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, isMobileDevice ? 1.5 : 2));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.outputEncoding = THREE.sRGBEncoding;
+    this.renderer.domElement.addEventListener("webglcontextlost", (e) => {
+      e.preventDefault();
+      this._contextLost = true;
+    });
+    this.renderer.domElement.addEventListener("webglcontextrestored", () => {
+      this._contextLost = false;
+    });
     this.container.appendChild(this.renderer.domElement);
 
     // 4. OrbitControls
@@ -117,8 +128,9 @@ class AdventScene3D {
     this.dirLight = new THREE.DirectionalLight(0xe0eeff, 1.1);
     this.dirLight.position.set(45, 75, 40);
     this.dirLight.castShadow = true;
-    this.dirLight.shadow.mapSize.width = 2048;
-    this.dirLight.shadow.mapSize.height = 2048;
+    const smSize = this._shadowMapSize || 2048;
+    this.dirLight.shadow.mapSize.width = smSize;
+    this.dirLight.shadow.mapSize.height = smSize;
     this.dirLight.shadow.camera.near = 5;
     this.dirLight.shadow.camera.far = 200;
     const d = 95;
@@ -2097,7 +2109,9 @@ class AdventScene3D {
       this.multiplayer.update(elapsedTime);
     }
 
-    this.renderer.render(this.scene, this.camera);
+    if (!this._contextLost) {
+      this.renderer.render(this.scene, this.camera);
+    }
   }
 }
 

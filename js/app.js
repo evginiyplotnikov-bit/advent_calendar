@@ -24,6 +24,8 @@ class AdventApp {
     this.multiplayer = null;
     this.activeDay = null;
     this.pendingProofDataUrl = null;
+    this.pendingProofFile = null;
+    this.pendingProofObjectUrl = null;
     this.pendingProofType = null;
     this.mySubmissions = {};
     this.adminPin = sessionStorage.getItem("advent_admin_pin") || "";
@@ -459,6 +461,36 @@ class AdventApp {
       this.multiplayer.onPlayerInteract = (msg) => {
         this.handlePlayerInteractEvent(msg);
       };
+
+      this.multiplayer.onProfileAwarded = (msg) => {
+        if (!msg || !msg.studentName || !this.studentProfile.name) return;
+        if (msg.studentName.toLowerCase() !== this.studentProfile.name.trim().toLowerCase()) return;
+
+        if (Array.isArray(msg.completedDays)) {
+          this.studentProfile.completedDays = msg.completedDays;
+        }
+        if (typeof msg.totalXp === "number") {
+          this.studentProfile.xp = msg.totalXp;
+        }
+        if (msg.day) {
+          this.mySubmissions[msg.day] = { day: msg.day, status: "approved", rejectReason: "" };
+        }
+        this.saveStudentProfile(false);
+        this.updateStatsUI();
+        this.updateAllDaysStatus();
+        this.checkAchievements();
+
+        if (window.holidayAudio) window.holidayAudio.playSuccess();
+        if (typeof confetti === "function") {
+          confetti({ particleCount: 120, spread: 80, origin: { y: 0.6 } });
+        }
+        const dayPart = msg.day ? ` за День ${msg.day}` : "";
+        this.showToast(`⭐ Вчитель нарахував тобі +${msg.xp || 50} XP${dayPart}!`);
+
+        if (msg.day && this.activeDay === msg.day && document.getElementById("day-modal")?.classList.contains("active")) {
+          this.openDayModal(msg.day);
+        }
+      };
     } else {
       this.multiplayer.updateProfile(this.studentProfile);
     }
@@ -720,6 +752,31 @@ class AdventApp {
     document.getElementById("modal-joke-text").textContent = dayData.joke;
   }
 
+  _clearPendingProofMedia() {
+    this.pendingProofDataUrl = null;
+    this.pendingProofFile = null;
+    this.pendingProofType = null;
+    if (this.pendingProofObjectUrl) {
+      try { URL.revokeObjectURL(this.pendingProofObjectUrl); } catch {}
+      this.pendingProofObjectUrl = null;
+    }
+    const proofInput = document.getElementById("modal-proof-input");
+    const previewWrap = document.getElementById("proof-preview-wrap");
+    const previewImg = document.getElementById("proof-preview-img");
+    const previewVideo = document.getElementById("proof-preview-video");
+    const fileBadge = document.getElementById("proof-file-badge");
+    if (proofInput) proofInput.value = "";
+    if (previewWrap) previewWrap.style.display = "none";
+    if (previewImg) { previewImg.src = ""; previewImg.style.display = "none"; }
+    if (previewVideo) {
+      try { previewVideo.pause(); } catch {}
+      previewVideo.removeAttribute("src");
+      previewVideo.load();
+      previewVideo.style.display = "none";
+    }
+    if (fileBadge) { fileBadge.textContent = ""; fileBadge.style.display = "none"; }
+  }
+
   openDayModal(day) {
     this.activeDay = day;
     const dayData = (window.ADVENT_DAYS || []).find(d => d.day === day);
@@ -746,22 +803,12 @@ class AdventApp {
       // Also sync latest tasks from server in case WebSocket slept on mobile
       this.fetchTasks();
 
-      // Reset proof picker state
-      this.pendingProofDataUrl = null;
-      this.pendingProofType = null;
-      const proofInput = document.getElementById("modal-proof-input");
-      const previewWrap = document.getElementById("proof-preview-wrap");
-      const previewImg = document.getElementById("proof-preview-img");
-      const previewVideo = document.getElementById("proof-preview-video");
+      // Reset proof picker state safely (revoking any previous ObjectURL)
+      this._clearPendingProofMedia();
       const pickerArea = document.getElementById("proof-picker-area");
       const statusBanner = document.getElementById("proof-status-banner");
       const completeBtn = document.getElementById("modal-btn-complete");
       const commentField = document.getElementById("modal-proof-comment");
-
-      if (proofInput) proofInput.value = "";
-      if (previewWrap) previewWrap.style.display = "none";
-      if (previewImg) { previewImg.src = ""; previewImg.style.display = "none"; }
-      if (previewVideo) { previewVideo.src = ""; previewVideo.style.display = "none"; }
       if (commentField) commentField.value = "";
 
       const sub = this.mySubmissions[day];
@@ -856,7 +903,7 @@ class AdventApp {
       this.openDayModal(day);
       return;
     }
-    if (!this.pendingProofDataUrl) {
+    if (!this.pendingProofFile && !this.pendingProofDataUrl) {
       this.showToast("📸🎬 Прикріпи фото або відео, щоб надіслати звіт!");
       return;
     }
@@ -872,20 +919,24 @@ class AdventApp {
 
     const commentField = document.getElementById("modal-proof-comment");
     const comment = commentField ? (commentField.value || "").trim() : "";
-
-    const payload = {
-      studentName: this.studentProfile.name,
-      avatar: this.studentProfile.avatar,
-      day,
-      xp: dayData.xp,
-      mediaData: this.pendingProofDataUrl,
-      mediaType: this.pendingProofType || 'image',
-      comment
-    };
+    const mediaType = this.pendingProofType || "image";
 
     const xhr = new XMLHttpRequest();
-    xhr.open("POST", "/api/submissions", true);
-    xhr.setRequestHeader("Content-Type", "application/json");
+    if (this.pendingProofFile) {
+      xhr.open("POST", "/api/submissions/raw", true);
+      const mimeType = this.pendingProofFile.type || (mediaType === "video" ? "video/mp4" : "image/jpeg");
+      xhr.setRequestHeader("Content-Type", "application/octet-stream");
+      xhr.setRequestHeader("X-Student-Name", encodeURIComponent(this.studentProfile.name));
+      xhr.setRequestHeader("X-Avatar", encodeURIComponent(this.studentProfile.avatar || "⭐"));
+      xhr.setRequestHeader("X-Day", String(day));
+      xhr.setRequestHeader("X-Xp", String(dayData.xp || 50));
+      xhr.setRequestHeader("X-Media-Type", mediaType);
+      xhr.setRequestHeader("X-Mime-Type", encodeURIComponent(mimeType));
+      xhr.setRequestHeader("X-Comment", encodeURIComponent(comment));
+    } else {
+      xhr.open("POST", "/api/submissions", true);
+      xhr.setRequestHeader("Content-Type", "application/json");
+    }
 
     xhr.upload.onprogress = (ev) => {
       if (ev.lengthComputable && completeBtn) {
@@ -898,13 +949,14 @@ class AdventApp {
       try {
         const data = JSON.parse(xhr.responseText || "{}");
         if (xhr.status >= 200 && xhr.status < 300 && data.success) {
+          this._clearPendingProofMedia();
           if (data.alreadyApproved) {
             this.showToast(`✅ Вже підтверджено адміном!`);
           } else {
             this.mySubmissions[day] = {
               day,
               status: "pending",
-              mediaType: this.pendingProofType || "image",
+              mediaType,
               comment,
               rejectReason: ""
             };
@@ -939,7 +991,19 @@ class AdventApp {
       }
     };
 
-    xhr.send(JSON.stringify(payload));
+    if (this.pendingProofFile) {
+      xhr.send(this.pendingProofFile);
+    } else {
+      xhr.send(JSON.stringify({
+        studentName: this.studentProfile.name,
+        avatar: this.studentProfile.avatar,
+        day,
+        xp: dayData.xp,
+        mediaData: this.pendingProofDataUrl,
+        mediaType,
+        comment
+      }));
+    }
   }
 
   // Fetch my own submissions statuses from server
@@ -1206,15 +1270,17 @@ class AdventApp {
       });
     }
 
-    // Proof File Upload (Screenshot or Video) with automatic photo compression
+    // Proof File Upload (Screenshot or Video) using memory-safe ObjectURL & binary upload (no mobile video OOM / black screen)
     const proofInput = document.getElementById("modal-proof-input");
     if (proofInput) {
       proofInput.addEventListener("change", (e) => {
         const file = e.target.files && e.target.files[0];
         if (!file) return;
 
-        const isImage = file.type.startsWith("image/");
-        const isVideo = file.type.startsWith("video/");
+        const fname = (file.name || "").toLowerCase();
+        const ftype = (file.type || "").toLowerCase();
+        const isVideo = ftype.startsWith("video/") || /\.(mp4|mov|m4v|webm|3gp|avi|mkv)$/.test(fname);
+        const isImage = !isVideo && (ftype.startsWith("image/") || /\.(jpe?g|png|gif|webp|heic|heif|bmp)$/.test(fname));
 
         if (!isImage && !isVideo) {
           this.showToast("❌ Обери зображення або відео (jpg, png, mp4, mov)!");
@@ -1225,76 +1291,156 @@ class AdventApp {
         const maxSize = isVideo ? 25 * 1024 * 1024 : 15 * 1024 * 1024;
         const maxLabel = isVideo ? "25 МБ" : "15 МБ";
         if (file.size > maxSize) {
-          this.showToast(`📏 Файл завеликий! Макс ${maxLabel}.`);
+          this.showToast(`📏 Файл завеликий! Макс ${maxLabel}. Обери коротше відео або стисни.`);
           proofInput.value = "";
           return;
         }
 
-        const applyLoadedMedia = (dataUrl) => {
-          this.pendingProofDataUrl = dataUrl;
-          this.pendingProofType = isVideo ? 'video' : 'image';
+        // Revoke any previous preview ObjectURL (keep input clean after reading File reference)
+        if (this.pendingProofObjectUrl) {
+          try { URL.revokeObjectURL(this.pendingProofObjectUrl); } catch {}
+          this.pendingProofObjectUrl = null;
+        }
 
-          const previewWrap = document.getElementById("proof-preview-wrap");
-          const previewImg = document.getElementById("proof-preview-img");
-          const previewVideo = document.getElementById("proof-preview-video");
-          if (previewWrap) previewWrap.style.display = "flex";
+        const sizeMB = (file.size / (1024 * 1024)).toFixed(1);
+        const previewWrap = document.getElementById("proof-preview-wrap");
+        const previewImg = document.getElementById("proof-preview-img");
+        const previewVideo = document.getElementById("proof-preview-video");
+        const fileBadge = document.getElementById("proof-file-badge");
+        const completeBtn = document.getElementById("modal-btn-complete");
 
-          if (isImage) {
-            if (previewImg) { previewImg.src = this.pendingProofDataUrl; previewImg.style.display = "block"; }
-            if (previewVideo) { previewVideo.src = ""; previewVideo.style.display = "none"; }
-          } else {
-            if (previewVideo) { previewVideo.src = this.pendingProofDataUrl; previewVideo.style.display = "block"; }
-            if (previewImg) { previewImg.src = ""; previewImg.style.display = "none"; }
-          }
-
-          const btn = document.getElementById("modal-btn-complete");
-          if (btn) {
-            btn.disabled = false;
-            btn.classList.remove("is-done", "is-pending");
-            btn.innerHTML = isVideo
+        const enableSubmitButton = () => {
+          if (completeBtn) {
+            completeBtn.disabled = false;
+            completeBtn.classList.remove("is-done", "is-pending", "is-missed");
+            completeBtn.innerHTML = isVideo
               ? `<span>📤 Надіслати відео-звіт адміну</span>`
               : `<span>📤 Надіслати фото-звіт адміну</span>`;
           }
         };
 
-        const reader = new FileReader();
-        reader.onload = (ev) => {
-          const rawUrl = ev.target.result;
-          // Compress non-GIF photos so uploads & admin previews load instantaneously
-          if (isImage && file.type !== "image/gif") {
-            const img = new Image();
-            img.onload = () => {
-              const maxDim = 1280;
-              let w = img.width;
-              let h = img.height;
-              if (w > maxDim || h > maxDim) {
-                if (w >= h) {
-                  h = Math.round((h * maxDim) / w);
-                  w = maxDim;
-                } else {
-                  w = Math.round((w * maxDim) / h);
-                  h = maxDim;
-                }
-              }
-              try {
-                const canvas = document.createElement("canvas");
-                canvas.width = w;
-                canvas.height = h;
-                const ctx = canvas.getContext("2d");
-                ctx.drawImage(img, 0, 0, w, h);
-                const compressed = canvas.toDataURL("image/jpeg", 0.80);
-                applyLoadedMedia(compressed.length < rawUrl.length ? compressed : rawUrl);
-              } catch (err) {
-                applyLoadedMedia(rawUrl);
+        if (isVideo) {
+          // Video: NEVER convert 25MB video to Base64 in browser memory — use ObjectURL + direct binary upload!
+          const objUrl = URL.createObjectURL(file);
+          this.pendingProofFile = file;
+          this.pendingProofDataUrl = null;
+          this.pendingProofObjectUrl = objUrl;
+          this.pendingProofType = "video";
+
+          if (previewWrap) previewWrap.style.display = "flex";
+          if (previewImg) { previewImg.src = ""; previewImg.style.display = "none"; }
+          if (fileBadge) {
+            fileBadge.textContent = `🎬 Відео прикріплено: ${file.name || "відео"} (${sizeMB} МБ)`;
+            fileBadge.style.display = "flex";
+          }
+          if (previewVideo) {
+            previewVideo.onerror = () => {
+              // Codec preview unsupported on this phone (e.g. HEVC) — hide black video box and show ready badge!
+              previewVideo.style.display = "none";
+              if (fileBadge) {
+                fileBadge.textContent = `🎬 Відео готово до відправки: ${file.name || "відео"} (${sizeMB} МБ)`;
+                fileBadge.style.display = "flex";
               }
             };
-            img.onerror = () => applyLoadedMedia(rawUrl);
-            img.src = rawUrl;
-          } else {
-            applyLoadedMedia(rawUrl);
+            previewVideo.muted = true;
+            previewVideo.playsInline = true;
+            previewVideo.src = objUrl;
+            previewVideo.style.display = "block";
+            try { previewVideo.load(); } catch {}
+          }
+          enableSubmitButton();
+          return;
+        }
+
+        // Photo: load via lightweight ObjectURL & compress on canvas to JPEG Blob
+        const rawObjUrl = URL.createObjectURL(file);
+        if (ftype === "image/gif" || fname.endsWith(".gif")) {
+          this.pendingProofFile = file;
+          this.pendingProofDataUrl = null;
+          this.pendingProofObjectUrl = rawObjUrl;
+          this.pendingProofType = "image";
+          if (previewWrap) previewWrap.style.display = "flex";
+          if (previewVideo) { previewVideo.removeAttribute("src"); previewVideo.style.display = "none"; }
+          if (previewImg) { previewImg.src = rawObjUrl; previewImg.style.display = "block"; }
+          if (fileBadge) fileBadge.style.display = "none";
+          enableSubmitButton();
+          return;
+        }
+
+        const img = new Image();
+        img.onload = () => {
+          const maxDim = 1280;
+          let w = img.width;
+          let h = img.height;
+          if (w > maxDim || h > maxDim) {
+            if (w >= h) {
+              h = Math.round((h * maxDim) / w);
+              w = maxDim;
+            } else {
+              w = Math.round((w * maxDim) / h);
+              h = maxDim;
+            }
+          }
+          try {
+            const canvas = document.createElement("canvas");
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(img, 0, 0, w, h);
+            URL.revokeObjectURL(rawObjUrl);
+
+            if (typeof canvas.toBlob === "function") {
+              canvas.toBlob((blob) => {
+                const chosenBlob = (blob && blob.size < file.size) ? blob : file;
+                const previewUrl = URL.createObjectURL(chosenBlob);
+                this.pendingProofFile = chosenBlob;
+                this.pendingProofDataUrl = null;
+                this.pendingProofObjectUrl = previewUrl;
+                this.pendingProofType = "image";
+                if (previewWrap) previewWrap.style.display = "flex";
+                if (previewVideo) { previewVideo.removeAttribute("src"); previewVideo.style.display = "none"; }
+                if (previewImg) { previewImg.src = previewUrl; previewImg.style.display = "block"; }
+                if (fileBadge) fileBadge.style.display = "none";
+                enableSubmitButton();
+              }, "image/jpeg", 0.82);
+            } else {
+              const compressed = canvas.toDataURL("image/jpeg", 0.80);
+              this.pendingProofFile = null;
+              this.pendingProofDataUrl = compressed;
+              this.pendingProofType = "image";
+              if (previewWrap) previewWrap.style.display = "flex";
+              if (previewVideo) { previewVideo.removeAttribute("src"); previewVideo.style.display = "none"; }
+              if (previewImg) { previewImg.src = compressed; previewImg.style.display = "block"; }
+              if (fileBadge) fileBadge.style.display = "none";
+              enableSubmitButton();
+            }
+          } catch (err) {
+            this.pendingProofFile = file;
+            this.pendingProofDataUrl = null;
+            this.pendingProofObjectUrl = rawObjUrl;
+            this.pendingProofType = "image";
+            if (previewWrap) previewWrap.style.display = "flex";
+            if (previewVideo) { previewVideo.removeAttribute("src"); previewVideo.style.display = "none"; }
+            if (previewImg) { previewImg.src = rawObjUrl; previewImg.style.display = "block"; }
+            if (fileBadge) fileBadge.style.display = "none";
+            enableSubmitButton();
           }
         };
-        reader.readAsDataURL(file);
+        img.onerror = () => {
+          this.pendingProofFile = file;
+          this.pendingProofDataUrl = null;
+          this.pendingProofObjectUrl = rawObjUrl;
+          this.pendingProofType = "image";
+          if (previewWrap) previewWrap.style.display = "flex";
+          if (previewVideo) { previewVideo.removeAttribute("src"); previewVideo.style.display = "none"; }
+          if (previewImg) { previewImg.src = rawObjUrl; previewImg.style.display = "none"; }
+          if (fileBadge) {
+            fileBadge.textContent = `📸 Фото прикріплено: ${file.name || "фото"} (${sizeMB} МБ)`;
+            fileBadge.style.display = "flex";
+          }
+          enableSubmitButton();
+        };
+        img.src = rawObjUrl;
       });
     }
 
@@ -1302,16 +1448,7 @@ class AdventApp {
     const proofClearBtn = document.getElementById("proof-clear-btn");
     if (proofClearBtn) {
       proofClearBtn.addEventListener("click", () => {
-        this.pendingProofDataUrl = null;
-        this.pendingProofType = null;
-        const previewWrap = document.getElementById("proof-preview-wrap");
-        if (previewWrap) previewWrap.style.display = "none";
-        const prevImg = document.getElementById("proof-preview-img");
-        const prevVid = document.getElementById("proof-preview-video");
-        if (prevImg) { prevImg.src = ""; prevImg.style.display = "none"; }
-        if (prevVid) { prevVid.src = ""; prevVid.style.display = "none"; }
-        const inp = document.getElementById("modal-proof-input");
-        if (inp) inp.value = "";
+        this._clearPendingProofMedia();
         const btn = document.getElementById("modal-btn-complete");
         if (btn) {
           btn.disabled = true;
@@ -1943,6 +2080,51 @@ class AdventApp {
       playersRefreshBtn.addEventListener("click", () => this.loadAdminPlayers());
     }
 
+    // Manual XP / Day award controls
+    const awardDaySelect = document.getElementById("admin-award-day");
+    const awardXpInput = document.getElementById("admin-award-xp");
+    if (awardDaySelect) {
+      let opts = `<option value="">✨ Тільки XP (без прив'язки до дня)</option>`;
+      for (let d = 1; d <= 31; d++) {
+        const taskObj = (window.ADVENT_DAYS || []).find(t => t.day === d);
+        const defXp = taskObj ? taskObj.xp : 50;
+        opts += `<option value="${d}" data-xp="${defXp}">📅 День ${d} (+${defXp} XP)</option>`;
+      }
+      awardDaySelect.innerHTML = opts;
+      const curActive = this.getRealKyivActiveDay();
+      if (curActive >= 1 && curActive <= 31) {
+        awardDaySelect.value = String(curActive);
+        const selOpt = awardDaySelect.selectedOptions[0];
+        if (selOpt && awardXpInput) awardXpInput.value = selOpt.getAttribute("data-xp") || "50";
+      }
+      awardDaySelect.addEventListener("change", () => {
+        const selOpt = awardDaySelect.selectedOptions[0];
+        if (selOpt && awardXpInput && selOpt.getAttribute("data-xp")) {
+          awardXpInput.value = selOpt.getAttribute("data-xp");
+        }
+      });
+    }
+
+    const awardSubmitBtn = document.getElementById("admin-award-submit-btn");
+    if (awardSubmitBtn) {
+      awardSubmitBtn.addEventListener("click", () => {
+        const nameEl = document.getElementById("admin-award-name");
+        const dayEl = document.getElementById("admin-award-day");
+        const xpEl = document.getElementById("admin-award-xp");
+        const studentName = nameEl ? nameEl.value.trim() : "";
+        const dayVal = dayEl && dayEl.value ? parseInt(dayEl.value, 10) : null;
+        const xpVal = xpEl ? parseInt(xpEl.value, 10) : 50;
+        if (!studentName) {
+          this.showToast("Вкажіть ім'я учня для нарахування досвіду.");
+          if (nameEl) nameEl.focus();
+          return;
+        }
+        this.awardStudentXP(studentName, dayVal, xpVal, null, true, () => {
+          this.loadAdminPlayers();
+        });
+      });
+    }
+
     const saveTaskBtn = document.getElementById("admin-task-save-btn");
     if (saveTaskBtn) {
       saveTaskBtn.addEventListener("click", () => this.saveEditedTask());
@@ -2283,6 +2465,7 @@ class AdventApp {
           <div class="admin-sub-actions">
             ${downloadBtnHTML}
             ${sub.status !== 'approved' ? `<button class="btn-admin-approve" data-id="${sub.id}">✓ Схвалити та нагородити (+${sub.xp || 50} XP)</button>` : ''}
+            ${sub.status !== 'approved' ? `<button class="btn-admin-reassign" data-id="${sub.id}" title="Якщо учень скинув звіт не в той день">📅 За інший день</button>` : ''}
             ${sub.status !== 'rejected' ? `<button class="btn-admin-reject" data-id="${sub.id}">✕ Відхилити</button>` : ''}
           </div>
         </div>
@@ -2330,6 +2513,25 @@ class AdventApp {
       const approveBtn = card.querySelector(".btn-admin-approve");
       if (approveBtn) {
         approveBtn.addEventListener("click", () => this.reviewSubmission(sub.id, "approve"));
+      }
+
+      // Reassign to another day (if child uploaded to wrong day)
+      const reassignBtn = card.querySelector(".btn-admin-reassign");
+      if (reassignBtn) {
+        reassignBtn.addEventListener("click", () => {
+          const inputDay = prompt(`За який день (1–31) зарахувати цей звіт учня ${sub.studentName}?`, String(sub.day));
+          if (inputDay === null) return;
+          const targetDay = parseInt(inputDay.trim(), 10);
+          if (isNaN(targetDay) || targetDay < 1 || targetDay > 31) {
+            this.showToast("❌ Вкажіть коректний номер дня (від 1 до 31).");
+            return;
+          }
+          const taskObj = (window.ADVENT_DAYS || []).find(d => d.day === targetDay);
+          const xpForDay = taskObj ? taskObj.xp : (sub.xp || 50);
+          this.awardStudentXP(sub.studentName, targetDay, xpForDay, sub.id, true, () => {
+            this.loadAdminSubmissions();
+          });
+        });
       }
 
       // Reject action
@@ -2405,6 +2607,16 @@ class AdventApp {
       stats.textContent = `Усього в рейтингу: ${players.length}`;
     }
 
+    const datalist = document.getElementById("admin-award-names-list");
+    if (datalist) {
+      datalist.innerHTML = "";
+      players.forEach(p => {
+        const opt = document.createElement("option");
+        opt.value = p.name || "";
+        datalist.appendChild(opt);
+      });
+    }
+
     if (players.length === 0) {
       list.innerHTML = `<div style="text-align: center; padding: 28px; color: var(--text-muted);">Поки що у рейтингу немає жодного учня. ❄️</div>`;
       return;
@@ -2424,8 +2636,22 @@ class AdventApp {
           <div style="font-size: 0.74rem; color: var(--text-muted);">Виконано днів: ${daysCount} / 31</div>
         </div>
         <div class="leader-xp">${p.xp || 0} XP</div>
+        <button class="btn-award-nick" title="Додати день або досвід цьому учню">⭐ +День/XP</button>
         <button class="btn-delete-nick" title="Видалити нікнейм із рейтингу">🗑️ Видалити</button>
       `;
+      const awardBtn = row.querySelector(".btn-award-nick");
+      if (awardBtn) {
+        awardBtn.addEventListener("click", () => {
+          const nameInput = document.getElementById("admin-award-name");
+          const daySelect = document.getElementById("admin-award-day");
+          if (nameInput) {
+            nameInput.value = p.name || "";
+            nameInput.scrollIntoView({ behavior: "smooth", block: "nearest" });
+          }
+          if (daySelect) daySelect.focus();
+          this.showToast(`⭐ Обрано: ${p.name}. Обери день/XP зверху та натисни «Нарахувати»!`);
+        });
+      }
       const delBtn = row.querySelector(".btn-delete-nick");
       if (delBtn) {
         delBtn.addEventListener("click", () => {
@@ -2437,6 +2663,35 @@ class AdventApp {
       }
       list.appendChild(row);
     });
+  }
+
+  awardStudentXP(studentName, day, xp, sourceSubmissionId = null, forceXp = true, onSuccess = null) {
+    if (!this.adminPin || !studentName) return;
+    fetch("/api/admin/award", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        pin: this.adminPin,
+        studentName,
+        day,
+        xp,
+        sourceSubmissionId,
+        forceXp
+      })
+    })
+      .then(r => r.json())
+      .then(data => {
+        if (data && data.success) {
+          const dayNote = day ? ` (День ${day})` : "";
+          this.showToast(`🎉 Нараховано +${xp} XP${dayNote} для ${data.profile.name}!`);
+          if (typeof onSuccess === "function") onSuccess(data);
+        } else {
+          this.showToast(`❌ Помилка: ${(data && data.error) || "Не вдалося нарахувати"}`);
+        }
+      })
+      .catch(() => {
+        this.showToast("❌ Помилка зв'язку з сервером.");
+      });
   }
 
   deleteStudentNickname(name, onSuccess = null) {

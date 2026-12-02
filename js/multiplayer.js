@@ -20,6 +20,7 @@ class ClassMultiplayer {
     this.onTaskCelebrate = null;
     this.onToast = null;
     this.onPlayerInteract = null;
+    this.onProfileAwarded = null;
     this.activeSnowballs = [];
     this.activeSparks = [];
 
@@ -256,6 +257,12 @@ class ClassMultiplayer {
       case 'player_interact':
         if (this.onPlayerInteract) {
           this.onPlayerInteract(msg);
+        }
+        break;
+
+      case 'profile_awarded':
+        if (this.onProfileAwarded) {
+          this.onProfileAwarded(msg);
         }
         break;
     }
