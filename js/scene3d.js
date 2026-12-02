@@ -13,6 +13,7 @@ class AdventScene3D {
     this.multiplayer = null;
     this.attractions = [];
     this.parkLights = [];
+    this.parkEffects = [];
     this._pointerDownPos = null;
     this._touchStartPos = null;
     this._lastTouchHandledAt = 0;
@@ -103,7 +104,6 @@ class AdventScene3D {
     this.createWinterVillage();
     this.createAmusementPark(0, 154);
     this.createVillageNPCs();
-    this.createSnowParticles();
 
     // 7. Create 31 Gift Boxes
     this.createGiftBoxes();
@@ -175,12 +175,12 @@ class AdventScene3D {
   }
 
   createSnowTerrain() {
-    // Huge expanded round snow world for exploration & mega amusement park
+    // Huge expanded round evening park & town lawn (snow removed per user request)
     const terrainGeo = new THREE.CylinderGeometry(265, 275, 2, 72);
     const terrainMat = new THREE.MeshStandardMaterial({
-      color: 0xeef5fc,
-      roughness: 0.9,
-      metalness: 0.05
+      color: 0x1d4632,
+      roughness: 0.92,
+      metalness: 0.04
     });
 
     const terrain = new THREE.Mesh(terrainGeo, terrainMat);
@@ -189,8 +189,8 @@ class AdventScene3D {
     this.terrain = terrain;
     this.scene.add(terrain);
 
-    // Decorative snow drifts & hills around expanded edges
-    const hillMat = new THREE.MeshStandardMaterial({ color: 0xe8f0fa, roughness: 0.95 });
+    // Decorative green garden hills around expanded edges
+    const hillMat = new THREE.MeshStandardMaterial({ color: 0x24553d, roughness: 0.95 });
     for (let i = 0; i < 56; i++) {
       const angle = (i / 56) * Math.PI * 2;
       const radius = 232 + (Math.random() * 26);
@@ -204,14 +204,14 @@ class AdventScene3D {
   }
 
   createFrozenLake() {
-    // Expanded icy frozen skating pond
+    // Decorative Mirror Pond with Stone Rim
     const lakeGeo = new THREE.CircleGeometry(10.5, 36);
     const lakeMat = new THREE.MeshStandardMaterial({
-      color: 0x98d6f5,
+      color: 0x38bdf8,
       roughness: 0.14,
-      metalness: 0.38,
+      metalness: 0.42,
       transparent: true,
-      opacity: 0.92
+      opacity: 0.9
     });
 
     const lake = new THREE.Mesh(lakeGeo, lakeMat);
@@ -220,15 +220,15 @@ class AdventScene3D {
     lake.receiveShadow = true;
     this.scene.add(lake);
 
-    // Rim of snow mounds around lake
-    const rimMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 });
+    // Rim of decorative stones around pond
+    const rimMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.85 });
     for (let i = 0; i < 22; i++) {
       const angle = (i / 22) * Math.PI * 2;
       const x = -26 + Math.cos(angle) * 10.6;
       const z = 16 + Math.sin(angle) * 10.6;
-      const lump = new THREE.Mesh(new THREE.SphereGeometry(0.8 + Math.random() * 0.4, 8, 8), rimMat);
+      const lump = new THREE.Mesh(new THREE.SphereGeometry(0.75 + Math.random() * 0.35, 8, 8), rimMat);
       lump.position.set(x, 0.2, z);
-      lump.scale.set(1.2, 0.4, 1.2);
+      lump.scale.set(1.2, 0.45, 1.2);
       this.scene.add(lump);
     }
 
@@ -323,12 +323,6 @@ class AdventScene3D {
       cone.castShadow = true;
       cone.receiveShadow = true;
       this.treeGroup.add(cone);
-
-      // Delicate snow dusting near tier peak (leaves vibrant green foliage clearly visible)
-      const capGeo = new THREE.ConeGeometry(t.rBottom * 0.52, t.height * 0.22, 18);
-      const cap = new THREE.Mesh(capGeo, snowCapMat);
-      cap.position.y = t.y + t.height * 0.38;
-      this.treeGroup.add(cap);
 
       // Glossy Colorful Christmas Baubles / Ornaments
       const baubleCount = 9 - index * 2;
@@ -627,7 +621,7 @@ class AdventScene3D {
       trunk.position.y = 1 * p.s;
       g.add(trunk);
 
-      // Cones
+      // Cones (vibrant emerald pine without snow)
       [2.5, 4.2, 5.7].forEach((y, i) => {
         const radius = (2.4 - i * 0.6) * p.s;
         const height = (2.2 - i * 0.4) * p.s;
@@ -635,11 +629,6 @@ class AdventScene3D {
         cone.position.y = y * p.s;
         cone.castShadow = true;
         g.add(cone);
-
-        // Snow on cone
-        const snow = new THREE.Mesh(new THREE.ConeGeometry(radius * 0.8, height * 0.35, 8), snowMat);
-        snow.position.y = (y + height * 0.28) * p.s;
-        g.add(snow);
       });
 
       g.position.set(p.x, 0, p.z);
@@ -647,7 +636,125 @@ class AdventScene3D {
     });
   }
 
+  _addWalkwaySegment(parent, x1, z1, x2, z2, width = 4.2, withLights = true, roadColor = 0x334155) {
+    const dx = x2 - x1;
+    const dz = z2 - z1;
+    const len = Math.hypot(dx, dz);
+    if (len < 0.5) return;
+    const angle = Math.atan2(dx, dz);
+
+    const segGroup = new THREE.Group();
+    segGroup.position.set((x1 + x2) / 2, 0, (z1 + z2) / 2);
+    segGroup.rotation.y = angle;
+    parent.add(segGroup);
+
+    const roadMat = new THREE.MeshStandardMaterial({ color: roadColor, roughness: 0.78, metalness: 0.08 });
+    const curbMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.65 });
+
+    const road = new THREE.Mesh(new THREE.BoxGeometry(width, 0.08, len), roadMat);
+    road.position.y = 0.04;
+    road.receiveShadow = true;
+    segGroup.add(road);
+
+    [-width / 2 - 0.14, width / 2 + 0.14].forEach(cx => {
+      const curb = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.12, len), curbMat);
+      curb.position.set(cx, 0.06, 0);
+      curb.receiveShadow = true;
+      segGroup.add(curb);
+    });
+
+    if (withLights) {
+      const postMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.6 });
+      const bulbColors = [0xfde047, 0x38bdf8, 0xf472b6, 0x4ade80];
+      const count = Math.max(2, Math.floor(len / 9));
+      for (let i = 0; i < count; i++) {
+        const lz = -len / 2 + ((i + 0.5) / count) * len;
+        [-width / 2 - 0.18, width / 2 + 0.18].forEach((bx, side) => {
+          const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.42, 6), postMat);
+          post.position.set(bx, 0.25, lz);
+          const col = bulbColors[(i + side) % bulbColors.length];
+          const bulb = new THREE.Mesh(
+            new THREE.SphereGeometry(0.13, 8, 8),
+            new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 2.0 })
+          );
+          bulb.position.set(bx, 0.5, lz);
+          segGroup.add(post, bulb);
+          this.parkLights.push({ mesh: bulb, phase: i * 0.6 + side * 0.4 });
+        });
+      }
+    }
+  }
+
+  _addLightArch(parent, x, z, rotY = 0, span = 8.4, height = 5.4, frameColor = 0xf59e0b) {
+    const archGroup = new THREE.Group();
+    archGroup.position.set(x, 0, z);
+    archGroup.rotation.y = rotY;
+    parent.add(archGroup);
+
+    const tubeMat = new THREE.MeshStandardMaterial({
+      color: frameColor,
+      emissive: frameColor,
+      emissiveIntensity: 0.5,
+      metalness: 0.6,
+      roughness: 0.3
+    });
+    const r = span / 2;
+    const legH = Math.max(1.2, height - r);
+    [-r, r].forEach(px => {
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, legH, 8), tubeMat);
+      leg.position.set(px, legH / 2, 0);
+      archGroup.add(leg);
+    });
+    const arc = new THREE.Mesh(new THREE.TorusGeometry(r, 0.14, 10, 26, Math.PI), tubeMat);
+    arc.position.y = legH;
+    archGroup.add(arc);
+
+    const bulbCols = [0xfde047, 0x38bdf8, 0xf472b6, 0x4ade80, 0xfb7185];
+    for (let i = 0; i <= 10; i++) {
+      const a = (i / 10) * Math.PI;
+      const col = bulbCols[i % bulbCols.length];
+      const b = new THREE.Mesh(
+        new THREE.SphereGeometry(0.16, 8, 8),
+        new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 2.3 })
+      );
+      b.position.set(Math.cos(a) * r, legH + Math.sin(a) * r, 0);
+      archGroup.add(b);
+      this.parkLights.push({ mesh: b, phase: i * 0.4 });
+    }
+  }
+
   createWinterVillage() {
+    // Illuminated Stone Walkways connecting Town, Lyceum, Lake, Tree & Amusement Park
+    const plazaStone = new THREE.Mesh(
+      new THREE.RingGeometry(4.5, 14.5, 48),
+      new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.8 })
+    );
+    plazaStone.rotation.x = -Math.PI / 2;
+    plazaStone.position.y = 0.035;
+    plazaStone.receiveShadow = true;
+    this.scene.add(plazaStone);
+
+    const plazaGoldTrim = new THREE.Mesh(
+      new THREE.RingGeometry(14.3, 14.8, 48),
+      new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0xd97706, emissiveIntensity: 0.5 })
+    );
+    plazaGoldTrim.rotation.x = -Math.PI / 2;
+    plazaGoldTrim.position.y = 0.04;
+    this.scene.add(plazaGoldTrim);
+
+    // Grand Central Illuminated Boulevard: School -> Tree -> Star Arch -> Mega Park Entrance
+    this._addWalkwaySegment(this.scene, 0, -48, 0, -14, 5.8, true);
+    this._addWalkwaySegment(this.scene, 0, 14, 0, 86, 6.2, true);
+    // East-West Avenue, Lake Walk & Villa Spurs
+    this._addWalkwaySegment(this.scene, -88, 0, -14, 0, 4.4, true);
+    this._addWalkwaySegment(this.scene, 14, 0, 88, 0, 4.4, true);
+    this._addWalkwaySegment(this.scene, -14, 8, -22, 14, 3.4, true);
+    this._addWalkwaySegment(this.scene, -54, -26, -12, -10, 3.4, false);
+    this._addWalkwaySegment(this.scene, 54, -26, 12, -10, 3.4, false);
+    this._addWalkwaySegment(this.scene, -54, 28, -12, 12, 3.4, false);
+    this._addWalkwaySegment(this.scene, 54, 28, 12, 12, 3.4, false);
+    this._addLightArch(this.scene, 0, 64, 0, 8.2, 5.4, 0x38bdf8);
+
     // 32 Modern Two-Story Festive Houses spread across the expanded winter town
     const houses = [
       // Central North District (flanking the avenue to the School)
@@ -748,16 +855,19 @@ class AdventScene3D {
       stall.add(post);
     });
 
-    // Candy-striped awning roof + snow layer
+    // Candy-striped awning roof with glowing gold trim
     const roof = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.35, 3.0), redMat);
     roof.position.y = 3.05;
     roof.rotation.x = 0.12;
     stall.add(roof);
 
-    const roofSnow = new THREE.Mesh(new THREE.BoxGeometry(4.9, 0.22, 3.1), whiteMat);
-    roofSnow.position.y = 3.24;
-    roofSnow.rotation.x = 0.12;
-    stall.add(roofSnow);
+    const roofTrim = new THREE.Mesh(
+      new THREE.BoxGeometry(4.92, 0.12, 3.12),
+      new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0xd97706, emissiveIntensity: 0.65 })
+    );
+    roofTrim.position.y = 3.22;
+    roofTrim.rotation.x = 0.12;
+    stall.add(roofTrim);
 
     // Hot cocoa mugs on counter
     [-0.9, 0.0, 0.9].forEach(mx => {
@@ -881,7 +991,7 @@ class AdventScene3D {
     leftWing.receiveShadow = true;
     school.add(leftWing);
 
-    const leftRoof = new THREE.Mesh(new THREE.BoxGeometry(13.6, 0.6, 8.6), snowMat);
+    const leftRoof = new THREE.Mesh(new THREE.BoxGeometry(13.6, 0.6, 8.6), roofMat);
     leftRoof.position.set(-13.5, 9.8, -1);
     school.add(leftRoof);
     addWindowGrid(school, 4, 3, -18, 3.0, 2.0, 2.8, 3.05);
@@ -897,7 +1007,7 @@ class AdventScene3D {
     rightPlinth.position.set(13.5, 0.45, 0.5);
     school.add(rightPlinth);
 
-    const rightRoof = new THREE.Mesh(new THREE.BoxGeometry(15.6, 0.6, 9.1), snowMat);
+    const rightRoof = new THREE.Mesh(new THREE.BoxGeometry(15.6, 0.6, 9.1), roofMat);
     rightRoof.position.set(13.5, 9.8, 0.5);
     school.add(rightRoof);
     addWindowGrid(school, 5, 3, 7.5, 3.0, 2.1, 2.8, 4.8);
@@ -937,11 +1047,6 @@ class AdventScene3D {
     centerGable.scale.set(1.0, 1.0, 1.0);
     centerGable.position.set(0, 11.4, 1.5);
     school.add(centerGable);
-
-    const centerSnowCap = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 7.8, 2.6, 4), snowMat);
-    centerSnowCap.rotation.y = Math.PI / 4;
-    centerSnowCap.position.set(0, 11.55, 1.5);
-    school.add(centerSnowCap);
 
     // 4 Brick pillars at central entrance portico (like in photo)
     [-4.2, -1.4, 1.4, 4.2].forEach(px => {
@@ -1091,19 +1196,13 @@ class AdventScene3D {
       group.add(sideGlass);
     });
 
-    // 4. Modern Gabled / Sloped Roof with Thick Cozy Snow Cover
+    // 4. Modern Gabled / Sloped Roof
     const roof = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 5.3, 2.2, 4), roofMat);
     roof.position.set(upperOffset, 7.65, -0.25);
     roof.rotation.y = Math.PI / 4;
     roof.scale.set(1.18, 1.0, 0.96);
     roof.castShadow = true;
     group.add(roof);
-
-    const roofSnow = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 5.42, 2.05, 4), snowMat);
-    roofSnow.position.set(upperOffset, 7.82, -0.25);
-    roofSnow.rotation.y = Math.PI / 4;
-    roofSnow.scale.set(1.18, 1.0, 0.96);
-    group.add(roofSnow);
 
     // Sleek Tall Chimney + Rising Smoke
     const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.75, 2.4, 0.75), frameDarkMat);
@@ -1297,16 +1396,16 @@ class AdventScene3D {
       emissiveIntensity: 0.18,
       roughness: 0.22
     });
-    const snowMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.85 });
+    const towerMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.72 });
     const railMat = new THREE.MeshStandardMaterial({
       color: cfg.railColor || 0xef4444,
       emissive: cfg.railColor || 0x991b1b,
-      emissiveIntensity: 0.4,
-      roughness: 0.4
+      emissiveIntensity: 0.55,
+      roughness: 0.35
     });
 
     const h = cfg.height || 9.0;
-    const startPlatform = new THREE.Mesh(new THREE.BoxGeometry(5.8, h, 4.8), snowMat);
+    const startPlatform = new THREE.Mesh(new THREE.BoxGeometry(5.8, h, 4.8), towerMat);
     startPlatform.position.set(0, h / 2, -12.5);
     startPlatform.castShadow = true;
     startPlatform.receiveShadow = true;
@@ -1320,11 +1419,26 @@ class AdventScene3D {
     chute.receiveShadow = true;
     group.add(chute);
 
-    [-2.55, 2.55].forEach(rx => {
+    const railBulbCols = [0xfde047, 0x38bdf8, 0xf472b6, 0x4ade80];
+    [-2.55, 2.55].forEach((rx, rIdx) => {
       const rail = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.9, chuteLen), railMat);
       rail.position.set(rx, h * 0.5 + 0.55, -0.5);
       rail.rotation.x = slopeAngle;
       group.add(rail);
+
+      for (let b = 0; b < 7; b++) {
+        const u = (b + 0.5) / 7;
+        const bz = -10.5 + u * 21.0;
+        const by = (h - 0.2) * (1 - u) + 0.8 * u + 0.45;
+        const col = railBulbCols[(b + rIdx) % railBulbCols.length];
+        const bulb = new THREE.Mesh(
+          new THREE.SphereGeometry(0.14, 8, 8),
+          new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 2.1 })
+        );
+        bulb.position.set(rx, by, bz);
+        group.add(bulb);
+        this.parkLights.push({ mesh: bulb, phase: b * 0.5 + rIdx * 0.4 });
+      }
     });
 
     // Optional glowing neon arches over turbo slide & tube slide
@@ -1469,11 +1583,13 @@ class AdventScene3D {
     const stall = new THREE.Group();
     stall.position.set(cfg.lx, 0, cfg.lz);
     stall.rotation.y = cfg.rotY || 0;
+    stall.userData.attractionId = cfg.id;
     park.add(stall);
 
     const woodMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.85 });
     const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.7 });
-    const themeMat = new THREE.MeshStandardMaterial({ color: cfg.color, roughness: 0.5 });
+    const themeMat = new THREE.MeshStandardMaterial({ color: cfg.color, roughness: 0.45 });
+    const neonMat = new THREE.MeshStandardMaterial({ color: cfg.color, emissive: cfg.color, emissiveIntensity: 1.8 });
 
     // Stall base cabin & counter
     const backWall = new THREE.Mesh(new THREE.BoxGeometry(5.2, 3.2, 1.4), woodMat);
@@ -1492,15 +1608,14 @@ class AdventScene3D {
       stall.add(post);
     });
 
-    // Striped canopy roof + snow
+    // Clean Striped canopy roof with glowing neon trim (no snow)
     const roof = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.35, 3.4), themeMat);
     roof.position.set(0, 3.45, 0.1);
     roof.rotation.x = 0.14;
     stall.add(roof);
-    const roofSnow = new THREE.Mesh(new THREE.BoxGeometry(5.9, 0.2, 3.5), whiteMat);
-    roofSnow.position.set(0, 3.64, 0.1);
-    roofSnow.rotation.x = 0.14;
-    stall.add(roofSnow);
+    const roofTrim = new THREE.Mesh(new THREE.BoxGeometry(5.95, 0.14, 0.22), neonMat);
+    roofTrim.position.set(0, 3.28, 1.76);
+    stall.add(roofTrim);
 
     // Garland bulbs under canopy front edge
     const bulbCols = [0xfde047, 0xef4444, 0x38bdf8, 0x4ade80];
@@ -1508,7 +1623,7 @@ class AdventScene3D {
       const col = bulbCols[Math.abs(i) % bulbCols.length];
       const b = new THREE.Mesh(
         new THREE.SphereGeometry(0.11, 8, 8),
-        new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 2.2 })
+        new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 2.3 })
       );
       b.position.set(i * 0.6, 3.1, 1.68);
       stall.add(b);
@@ -1560,58 +1675,184 @@ class AdventScene3D {
 
     // Glowing food stall sign
     const sign = this._createAttractionSign(cfg.signText, 'rgba(15, 23, 42, 0.92)', '#fde047');
-    sign.scale.set(5.0, 1.05, 1);
-    sign.position.set(0, 4.35, 0.9);
+    sign.scale.set(5.2, 1.15, 1);
+    sign.position.set(0, 4.45, 0.9);
     stall.add(sign);
 
-    // Outdoor cafe table & stools beside the stall
+    // Outdoor cafe table, plate & clickable seating stools beside the stall
     const tbl = new THREE.Group();
-    tbl.position.set(3.6, 0, 1.8);
-    const tblTop = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 0.12, 14), woodMat);
-    tblTop.position.y = 0.85;
-    const tblLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.15, 0.85, 8), woodMat);
-    tblLeg.position.y = 0.42;
-    tbl.add(tblTop, tblLeg);
-    [-1.1, 1.1].forEach(sx => {
-      const stool = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.5, 10), themeMat);
-      stool.position.set(sx, 0.25, 0);
+    tbl.position.set(3.5, 0, 1.8);
+    const tblTop = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 0.92, 0.12, 16), woodMat);
+    tblTop.position.y = 0.86;
+    const tblLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.18, 0.86, 8), woodMat);
+    tblLeg.position.y = 0.43;
+    const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.3, 0.05, 12), whiteMat);
+    plate.position.set(-0.2, 0.94, 0);
+    const drink = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.09, 0.24, 10), themeMat);
+    drink.position.set(0.28, 1.02, 0.18);
+    tbl.add(tblTop, tblLeg, plate, drink);
+
+    [-1.15, 1.15].forEach(sx => {
+      const stool = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.54, 10), themeMat);
+      stool.position.set(sx, 0.27, 0);
       tbl.add(stool);
     });
+
+    const seatAnchor = new THREE.Object3D();
+    seatAnchor.position.set(-1.15, 0.62, 0);
+    seatAnchor.rotation.y = Math.PI / 2;
+    tbl.add(seatAnchor);
     stall.add(tbl);
+
+    const stallLight = new THREE.PointLight(cfg.color, 1.4, 15);
+    stallLight.position.set(0.6, 2.8, 1.8);
+    stall.add(stallLight);
+
+    const hitbox = new THREE.Mesh(
+      new THREE.BoxGeometry(9.2, 4.8, 5.8),
+      new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
+    );
+    hitbox.position.set(1.3, 2.3, 0.7);
+    stall.add(hitbox);
+
+    const exitMarker = new THREE.Object3D();
+    exitMarker.position.set(1.2, 0, 3.9);
+    stall.add(exitMarker);
+
+    const stallState = { signPhase: Math.random() * 6 };
+    this.attractions.push({
+      id: cfg.id,
+      name: cfg.displayName,
+      group: stall,
+      seatAnchor,
+      exitMarker,
+      exitPos: new THREE.Vector3(),
+      state: stallState,
+      update: (elapsedTime) => {
+        sign.position.y = 4.45 + Math.sin(elapsedTime * 2.1 + stallState.signPhase) * 0.08;
+      }
+    });
   }
 
   createAmusementPark(parkX = 0, parkZ = 154) {
     this.attractions = [];
-    this.parkLights = [];
+    this.parkEffects = [];
     const park = new THREE.Group();
     park.position.set(parkX, 0, parkZ);
     this.scene.add(park);
 
-    // 1. Giant Illuminated Festive Park Plaza (radius 74 -> 148 units wide!)
+    // 1. Giant Illuminated Theme Park Plaza (dark granite stone, zero snow, LED walkways)
     const plaza = new THREE.Mesh(
       new THREE.CircleGeometry(74, 60),
-      new THREE.MeshStandardMaterial({ color: 0xdbeafe, roughness: 0.72, metalness: 0.08 })
+      new THREE.MeshStandardMaterial({ color: 0x1b2436, roughness: 0.78, metalness: 0.08 })
     );
     plaza.rotation.x = -Math.PI / 2;
     plaza.position.y = 0.03;
     plaza.receiveShadow = true;
     park.add(plaza);
 
+    // Paved Outer & Inner Promenade Rings
+    const ringWalk = new THREE.Mesh(
+      new THREE.RingGeometry(33.5, 38.5, 56),
+      new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.75 })
+    );
+    ringWalk.rotation.x = -Math.PI / 2;
+    ringWalk.position.y = 0.045;
+    ringWalk.receiveShadow = true;
+    park.add(ringWalk);
+
     const innerStarRing = new THREE.Mesh(
-      new THREE.RingGeometry(24, 25.5, 48),
-      new THREE.MeshStandardMaterial({ color: 0xf472b6, emissive: 0xec4899, emissiveIntensity: 0.4 })
+      new THREE.RingGeometry(13.5, 15.2, 48),
+      new THREE.MeshStandardMaterial({ color: 0xf472b6, emissive: 0xec4899, emissiveIntensity: 0.65 })
     );
     innerStarRing.rotation.x = -Math.PI / 2;
-    innerStarRing.position.y = 0.04;
+    innerStarRing.position.set(0, 0.05, 8);
     park.add(innerStarRing);
 
     const plazaRim = new THREE.Mesh(
       new THREE.RingGeometry(73.2, 74.6, 60),
-      new THREE.MeshStandardMaterial({ color: 0xfde047, emissive: 0xf59e0b, emissiveIntensity: 0.6 })
+      new THREE.MeshStandardMaterial({ color: 0xfde047, emissive: 0xf59e0b, emissiveIntensity: 0.85 })
     );
     plazaRim.rotation.x = -Math.PI / 2;
-    plazaRim.position.y = 0.04;
+    plazaRim.position.y = 0.045;
     park.add(plazaRim);
+
+    // Illuminated Park Walkways connecting Entrance -> Fountain -> Campfire -> Carousel -> Ferris & all Zones
+    this._addWalkwaySegment(park, 0, -68, 0, -48, 6.6, true, 0x3b485e);
+    this._addWalkwaySegment(park, 0, -36, 0, -24, 6.2, true, 0x3b485e);
+    this._addWalkwaySegment(park, 0, -16, 0, -1, 6.2, true, 0x3b485e);
+    this._addWalkwaySegment(park, 0, 17, 0, 44, 6.4, true, 0x3b485e);
+
+    // Radial illuminated walkways to attractions & food stalls
+    this._addWalkwaySegment(park, -4, -42, -38, -46, 4.0, true);
+    this._addWalkwaySegment(park, 4, -42, 38, -46, 4.0, true);
+    this._addWalkwaySegment(park, -2, -20, -40, -22, 4.2, true);
+    this._addWalkwaySegment(park, 2, -20, 40, -22, 4.2, true);
+    this._addWalkwaySegment(park, -8, 8, -44, 24, 4.2, true);
+    this._addWalkwaySegment(park, 8, 8, 44, 22, 4.2, true);
+    this._addWalkwaySegment(park, -2, -56, -17, -56, 3.6, false);
+    this._addWalkwaySegment(park, -6, 10, -20, 10, 3.6, false);
+    this._addWalkwaySegment(park, 6, 10, 20, 10, 3.6, false);
+    this._addWalkwaySegment(park, -4, 46, -26, 44, 3.6, false);
+    this._addWalkwaySegment(park, 4, 46, 26, 44, 3.6, false);
+
+    // 3 Glowing Rainbow Light Tunnel Arches over Central Promenade
+    this._addLightArch(park, 0, -56, 0, 9.2, 6.2, 0x22d3ee);
+    this._addLightArch(park, 0, -30, 0, 8.8, 5.8, 0xf472b6);
+    this._addLightArch(park, 0, 28, 0, 9.2, 6.2, 0xfbbf24);
+
+    // Glowing Musical Light Fountain at Park Entrance Plaza (0, -42)
+    const fountain = new THREE.Group();
+    fountain.position.set(0, 0, -42);
+    park.add(fountain);
+    const fStoneMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.65 });
+    const fWaterMat = new THREE.MeshStandardMaterial({
+      color: 0x38bdf8,
+      emissive: 0x0284c7,
+      emissiveIntensity: 0.75,
+      roughness: 0.15,
+      transparent: true,
+      opacity: 0.88
+    });
+    const fRim = new THREE.Mesh(new THREE.TorusGeometry(5.2, 0.42, 12, 36), fStoneMat);
+    fRim.rotation.x = Math.PI / 2;
+    fRim.position.y = 0.42;
+    const fPool = new THREE.Mesh(new THREE.CylinderGeometry(5.0, 5.0, 0.5, 32), fWaterMat);
+    fPool.position.y = 0.28;
+    const fCol = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 1.05, 2.8, 16), fStoneMat);
+    fCol.position.y = 1.4;
+    const fBowl = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 0.8, 0.45, 20), fStoneMat);
+    fBowl.position.y = 2.6;
+    const fTop = new THREE.Mesh(new THREE.SphereGeometry(0.55, 14, 14), new THREE.MeshStandardMaterial({
+      color: 0xfde047, emissive: 0xf59e0b, emissiveIntensity: 1.6
+    }));
+    fTop.position.y = 3.2;
+    fountain.add(fRim, fPool, fCol, fBowl, fTop);
+    this._addGarlandRing(fountain, 5.2, 0.85, 20);
+
+    const fountainLight = new THREE.PointLight(0x38bdf8, 2.8, 28);
+    fountainLight.position.set(0, 3.8, 0);
+    fountain.add(fountainLight);
+
+    const fountainJets = [];
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      const jet = new THREE.Mesh(
+        new THREE.ConeGeometry(0.18, 2.6, 8),
+        new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? 0x7dd3fc : 0xf0abfc, transparent: true, opacity: 0.78 })
+      );
+      jet.position.set(Math.cos(a) * 3.1, 1.4, Math.sin(a) * 3.1);
+      fountain.add(jet);
+      fountainJets.push({ mesh: jet, phase: i * 0.52 });
+    }
+    this.parkEffects.push((elapsedTime) => {
+      fountainJets.forEach(j => {
+        const s = 0.65 + 0.55 * Math.sin(elapsedTime * 5.2 + j.phase);
+        j.mesh.scale.set(1, s, 1);
+        j.mesh.position.y = 0.6 + s * 1.15;
+      });
+      fountainLight.color.setHSL((elapsedTime * 0.16) % 1, 0.85, 0.6);
+    });
 
     // Grand Festive Entrance Archway facing town
     const arch = new THREE.Group();
@@ -2133,15 +2374,175 @@ class AdventScene3D {
       }
     });
 
-    // ===== 5 FESTIVE FOOD COURT STALLS =====
+    // ===== NEW THRILLING RIDES: SPINNING TEACUPS & SKY DROP TOWER =====
+    // 1. Magic Spinning Teacups ('teacups') at (-38, -46)
+    const teaGroup = new THREE.Group();
+    teaGroup.position.set(-38, 0, -46);
+    teaGroup.userData.attractionId = 'teacups';
+    park.add(teaGroup);
+
+    const teaBase = new THREE.Mesh(
+      new THREE.CylinderGeometry(6.8, 7.2, 0.5, 28),
+      new THREE.MeshStandardMaterial({ color: 0x312e81, roughness: 0.35 })
+    );
+    teaBase.position.y = 0.25;
+    teaBase.receiveShadow = true;
+    teaGroup.add(teaBase);
+    this._addGarlandRing(teaGroup, 6.9, 0.55, 24);
+
+    const teaRotor = new THREE.Group();
+    teaGroup.add(teaRotor);
+    const teapotBody = new THREE.Mesh(
+      new THREE.SphereGeometry(1.75, 16, 16),
+      new THREE.MeshStandardMaterial({ color: 0xf43f5e, emissive: 0x9f1239, emissiveIntensity: 0.45, roughness: 0.25 })
+    );
+    teapotBody.position.y = 2.0;
+    const teapotLid = new THREE.Mesh(new THREE.ConeGeometry(1.1, 0.9, 14), goldMat);
+    teapotLid.position.y = 3.7;
+    teaRotor.add(teapotBody, teapotLid);
+
+    const cupCols = [0xec4899, 0x06b6d4, 0xfbbf24, 0x10b981];
+    const cupPods = [];
+    let teaSeatAnchor = null;
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2;
+      const cup = new THREE.Group();
+      cup.position.set(Math.cos(a) * 4.2, 0.5, Math.sin(a) * 4.2);
+      const saucer = new THREE.Mesh(new THREE.CylinderGeometry(1.65, 1.35, 0.22, 16), goldMat);
+      const bowl = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.45, 0.95, 1.35, 16, 1, true),
+        new THREE.MeshStandardMaterial({ color: cupCols[i], emissive: cupCols[i], emissiveIntensity: 0.28, side: THREE.DoubleSide, roughness: 0.25 })
+      );
+      bowl.position.y = 0.78;
+      const cupFloor = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.95, 0.95, 0.16, 14),
+        new THREE.MeshStandardMaterial({ color: cupCols[i], roughness: 0.4 })
+      );
+      cupFloor.position.y = 0.25;
+      cup.add(saucer, bowl, cupFloor);
+      teaRotor.add(cup);
+      if (i === 0) {
+        teaSeatAnchor = new THREE.Object3D();
+        teaSeatAnchor.position.set(0, 0.85, 0);
+        cup.add(teaSeatAnchor);
+      }
+      cupPods.push(cup);
+    }
+
+    const teaHitbox = new THREE.Mesh(new THREE.CylinderGeometry(7.2, 7.2, 5.5, 12), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));
+    teaHitbox.position.y = 2.7;
+    teaGroup.add(teaHitbox);
+    const teaSign = this._createAttractionSign('🍵 ЧАРІВНІ ЧАШКИ-КАРУСЕЛЬ', 'rgba(15, 23, 42, 0.92)', '#f472b6');
+    teaSign.position.set(0, 5.6, 0);
+    teaGroup.add(teaSign);
+
+    const teaState = { speed: 0.014, cupSpeed: 0.028, boostUntil: 0 };
+    this.attractions.push({
+      id: 'teacups', name: '🍵 Чарівні чашки', group: teaGroup, seatAnchor: teaSeatAnchor,
+      exitPos: new THREE.Vector3(parkX - 38 + 8.0, 0, parkZ - 46), state: teaState,
+      update: (elapsedTime, nowMs) => {
+        const fast = teaState.boostUntil > nowMs;
+        teaState.speed += ((fast ? 0.048 : 0.014) - teaState.speed) * 0.05;
+        teaState.cupSpeed += ((fast ? 0.095 : 0.028) - teaState.cupSpeed) * 0.05;
+        teaRotor.rotation.y += teaState.speed;
+        cupPods.forEach((c, idx) => { c.rotation.y -= teaState.cupSpeed * (idx % 2 === 0 ? 1 : -1.1); });
+      }
+    });
+
+    // 2. Rainbow Sky Drop Tower ('sky_drop') at (38, -46)
+    const dropGroup = new THREE.Group();
+    dropGroup.position.set(38, 0, -46);
+    dropGroup.rotation.y = -0.5;
+    dropGroup.userData.attractionId = 'sky_drop';
+    park.add(dropGroup);
+
+    const dropBase = new THREE.Mesh(new THREE.CylinderGeometry(4.4, 4.9, 0.7, 20), new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5 }));
+    dropBase.position.y = 0.35;
+    const dropTower = new THREE.Mesh(
+      new THREE.BoxGeometry(1.6, 16.5, 1.6),
+      new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.65, roughness: 0.25 })
+    );
+    dropTower.position.y = 8.6;
+    dropTower.castShadow = true;
+    const dropCrown = new THREE.Mesh(new THREE.SphereGeometry(1.3, 14, 14), goldMat);
+    dropCrown.position.y = 17.4;
+    dropGroup.add(dropBase, dropTower, dropCrown);
+
+    const towerCols = [0x22d3ee, 0xf472b6, 0xfde047, 0x4ade80];
+    for (let i = 0; i < 10; i++) {
+      const col = towerCols[i % towerCols.length];
+      [-0.85, 0.85].forEach(bx => {
+        const b = new THREE.Mesh(
+          new THREE.SphereGeometry(0.16, 8, 8),
+          new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 2.2 })
+        );
+        b.position.set(bx, 2.0 + i * 1.45, 0.85);
+        dropGroup.add(b);
+        this.parkLights.push({ mesh: b, phase: i * 0.4 });
+      });
+    }
+
+    const gondola = new THREE.Group();
+    gondola.position.set(0, 1.4, 1.45);
+    const gCar = new THREE.Mesh(
+      new THREE.BoxGeometry(3.2, 0.45, 1.35),
+      new THREE.MeshStandardMaterial({ color: 0x06b6d4, emissive: 0x0891b2, emissiveIntensity: 0.4, roughness: 0.3 })
+    );
+    const gBack = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.15, 0.25), pillarMat);
+    gBack.position.set(0, 0.6, -0.58);
+    gondola.add(gCar, gBack);
+    const dropSeatAnchor = new THREE.Object3D();
+    dropSeatAnchor.position.set(0, 0.42, 0.05);
+    gondola.add(dropSeatAnchor);
+    dropGroup.add(gondola);
+
+    const dropHitbox = new THREE.Mesh(new THREE.CylinderGeometry(5.2, 5.2, 18.0, 10), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));
+    dropHitbox.position.y = 9.0;
+    dropGroup.add(dropHitbox);
+    const dropSign = this._createAttractionSign('🚀 ВЕЖА ВІЛЬНОГО СТРИБКА', 'rgba(15, 23, 42, 0.92)', '#22d3ee');
+    dropSign.position.set(0, 19.6, 0);
+    dropGroup.add(dropSign);
+
+    const dropState = { boostUntil: 0 };
+    this.attractions.push({
+      id: 'sky_drop', name: '🚀 Вежа Вільного Стрибка', group: dropGroup, seatAnchor: dropSeatAnchor,
+      exitPos: new THREE.Vector3(parkX + 38 - 6.5, 0, parkZ - 46 + 2), state: dropState,
+      update: (elapsedTime, nowMs) => {
+        const fast = dropState.boostUntil > nowMs;
+        const speed = fast ? 1.85 : 0.85;
+        const cyc = (elapsedTime * speed) % 6.0;
+        let h = 1.4;
+        if (cyc < 3.6) {
+          h = 1.4 + (cyc / 3.6) * 13.8; // steady scenic climb
+        } else if (cyc < 4.5) {
+          h = 15.2; // suspense pause at top!
+        } else if (cyc < 5.2) {
+          const u = (cyc - 4.5) / 0.7;
+          h = 15.2 - (u * u) * 13.8; // exhilarating fast drop!
+        } else {
+          const u = (cyc - 5.2) / 0.8;
+          h = 1.4 + Math.abs(Math.sin(u * Math.PI * 2)) * 1.1 * (1 - u); // fun bounce
+        }
+        gondola.position.y = h;
+      }
+    });
+
+    // ===== 5 CLICKABLE EDIBLE FOOD COURT STALLS =====
     const foodStalls = [
-      { lx: -20, lz: 10, rotY: 0.6, color: 0xef4444, food: 'pizza', signText: '🍕 ПІЦА & ХОТ-ДОГИ 🌭' },
-      { lx: 20, lz: 10, rotY: -0.6, color: 0xec4899, food: 'donuts', signText: '🍩 ПОНЧИКИ & ВАФЛІ 🧇' },
-      { lx: -26, lz: 44, rotY: 2.35, color: 0xf59e0b, food: 'popcorn', signText: '🍿 ПОПКОРН & СОЛ. ВАТА 🍭' },
-      { lx: 26, lz: 44, rotY: -2.35, color: 0x0ea5e9, food: 'cocoa', signText: '☕ ГАРЯЧИЙ ШОКОЛАД 🧁' },
-      { lx: 0, lz: -54, rotY: 0.0, color: 0x10b981, food: 'burgers', signText: '🍔 БУРГЕРИ & КАРТОПЛЯ ФРІ 🍟' }
+      { id: 'food_pizza', displayName: '🍕 Піцерія & Хот-доги', lx: -20, lz: 10, rotY: 0.6, color: 0xef4444, food: 'pizza', signText: '🍕 ПІЦА & ХОТ-ДОГИ 🌭' },
+      { id: 'food_donuts', displayName: '🍩 Пончики & Вафлі', lx: 20, lz: 10, rotY: -0.6, color: 0xec4899, food: 'donuts', signText: '🍩 ПОНЧИКИ & ВАФЛІ 🧇' },
+      { id: 'food_popcorn', displayName: '🍿 Попкорн & Вата', lx: -26, lz: 44, rotY: 2.35, color: 0xf59e0b, food: 'popcorn', signText: '🍿 ПОПКОРН & СОЛ. ВАТА 🍭' },
+      { id: 'food_cocoa', displayName: '☕ Гарячий шоколад', lx: 26, lz: 44, rotY: -2.35, color: 0x0ea5e9, food: 'cocoa', signText: '☕ ГАРЯЧИЙ ШОКОЛАД 🧁' },
+      { id: 'food_burgers', displayName: '🍔 Бургери & Фрі', lx: -17, lz: -56, rotY: 0.45, color: 0x10b981, food: 'burgers', signText: '🍔 БУРГЕРИ & ФРІ 🍟' }
     ];
     foodStalls.forEach(st => this._buildFoodStall(park, st));
+
+    park.updateMatrixWorld(true);
+    this.attractions.forEach(att => {
+      if (att.exitMarker) {
+        att.exitMarker.getWorldPosition(att.exitPos);
+      }
+    });
   }
 
   createVillageNPCs() {
@@ -3094,6 +3495,9 @@ class AdventScene3D {
       this.attractions.forEach(a => {
         if (typeof a.update === 'function') a.update(elapsedTime, nowMs);
       });
+    }
+    if (this.parkEffects && this.parkEffects.length > 0) {
+      this.parkEffects.forEach(fn => fn(elapsedTime));
     }
 
     // 7. Update multiplayer & moving classmates

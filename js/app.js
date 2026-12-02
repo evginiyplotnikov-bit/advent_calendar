@@ -1950,10 +1950,40 @@ class AdventApp {
       carousel: carouselActions,
       carousel_chain: carouselActions,
       ferris: carouselActions,
+      teacups: carouselActions,
+      sky_drop: [
+        { action: "boost", label: "🚀 Турбо-стрибок!" },
+        { action: "trick", label: "🎆 Салют з висоти!" }
+      ],
       campfire: [
         { action: "warm", label: "🔥 Гріти руки" },
         { action: "cocoa", label: "☕ Пити какао" },
         { action: "marshmallow", label: "🍡 Смажити маршмелоу" }
+      ],
+      food_pizza: [
+        { action: "eat_pizza", label: "🍕 З'їсти піцу" },
+        { action: "eat_hotdog", label: "🌭 З'їсти хот-дог" },
+        { action: "drink_soda", label: "🥤 Попити лимонад" }
+      ],
+      food_donuts: [
+        { action: "eat_donut", label: "🍩 З'їсти пончик" },
+        { action: "eat_waffle", label: "🧇 З'їсти вафлю" },
+        { action: "drink_cocoa", label: "☕ Теплий чай" }
+      ],
+      food_popcorn: [
+        { action: "eat_popcorn", label: "🍿 Хрумкати попкорн" },
+        { action: "eat_candy", label: "🍭 Солодка вата" },
+        { action: "drink_soda", label: "🥤 Газована вода" }
+      ],
+      food_cocoa: [
+        { action: "drink_cocoa", label: "☕ Гарячий шоколад" },
+        { action: "eat_cupcake", label: "🧁 З'їсти капкейк" },
+        { action: "marshmallow", label: "🍡 З маршмелоу" }
+      ],
+      food_burgers: [
+        { action: "eat_burger", label: "🍔 З'їсти бургер" },
+        { action: "eat_fries", label: "🍟 Картопля фрі" },
+        { action: "drink_soda", label: "🥤 Кола" }
       ]
     };
 
@@ -1997,7 +2027,7 @@ class AdventApp {
 
     const isSlide = att.id === "sled" || att.id === "sled_turbo" || att.id === "tube_slide";
     const isSwing = att.id === "swing" || att.id === "swing_boat";
-    const isSpin = att.id === "carousel" || att.id === "carousel_chain" || att.id === "ferris";
+    const isSpin = att.id === "carousel" || att.id === "carousel_chain" || att.id === "ferris" || att.id === "teacups" || att.id === "sky_drop";
 
     if (isSlide) {
       if (action === "boost") {
@@ -2051,6 +2081,25 @@ class AdventApp {
       if (mesh && this.multiplayer) {
         this.multiplayer.triggerEmote(mesh, "wave", labels[action] || "🔥 Затишно!");
         this.multiplayer.spawnSparkBurst(wp, 0xfb923c, 12);
+      }
+    } else if (att.id.startsWith("food_")) {
+      const foodLabels = {
+        eat_pizza: "🍕 Ммм, гаряча піца!",
+        eat_hotdog: "🌭 Смачний хот-дог!",
+        eat_donut: "🍩 Солодкий пончик!",
+        eat_waffle: "🧇 Хрустка вафля!",
+        eat_popcorn: "🍿 Смачний попкорн!",
+        eat_candy: "🍭 Солодка вата!",
+        eat_cupcake: "🧁 Ніжний капкейк!",
+        eat_burger: "🍔 Соковитий бургер!",
+        eat_fries: "🍟 Золотава фрі!",
+        drink_soda: "🥤 Освіжає!",
+        drink_cocoa: "☕ Теплий шоколад!",
+        marshmallow: "🍡 Ням-ням!"
+      };
+      if (mesh && this.multiplayer) {
+        this.multiplayer.triggerEmote(mesh, "wave", foodLabels[action] || "😋 Смакота!");
+        this.multiplayer.spawnSparkBurst(wp, 0xfde047, 14);
       }
     }
   }

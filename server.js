@@ -433,9 +433,14 @@ function handleClientMessage(client, msg) {
         'sled', 'sled_turbo', 'tube_slide',
         'swing', 'swing_boat',
         'carousel', 'carousel_chain', 'ferris',
-        'campfire'
+        'teacups', 'sky_drop', 'campfire',
+        'food_pizza', 'food_donuts', 'food_popcorn', 'food_cocoa', 'food_burgers'
       ]);
-      const allowedActions = new Set(['sit', 'boost', 'trick', 'bell', 'cocoa', 'marshmallow', 'warm', 'leave']);
+      const allowedActions = new Set([
+        'sit', 'boost', 'trick', 'bell', 'cocoa', 'marshmallow', 'warm', 'leave',
+        'eat_pizza', 'eat_hotdog', 'eat_donut', 'eat_waffle', 'eat_popcorn',
+        'eat_candy', 'eat_cupcake', 'eat_burger', 'eat_fries', 'drink_soda', 'drink_cocoa'
+      ]);
       const rideId = allowedRides.has(msg.rideId) ? msg.rideId : null;
       const action = allowedActions.has(msg.action) ? msg.action : 'sit';
       broadcast({

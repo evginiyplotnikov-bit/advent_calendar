@@ -585,6 +585,111 @@ class ClassMultiplayer {
     mesh.userData.rideProp = null;
   }
 
+  _createRideFoodProp(action) {
+    const prop = new THREE.Group();
+    if (action === 'cocoa' || action === 'drink_cocoa') {
+      const mug = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.11, 0.09, 0.2, 10),
+        new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.4 })
+      );
+      const foam = new THREE.Mesh(
+        new THREE.SphereGeometry(0.095, 8, 8),
+        new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.6 })
+      );
+      foam.position.y = 0.09;
+      prop.add(mug, foam);
+      prop.position.set(0, -0.58, 0.14);
+    } else if (action === 'marshmallow') {
+      const stick = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.02, 0.02, 0.95, 6),
+        new THREE.MeshStandardMaterial({ color: 0x78350f })
+      );
+      stick.rotation.x = Math.PI / 2;
+      stick.position.z = 0.45;
+      const mallow = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.075, 0.075, 0.14, 10),
+        new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfef08a, emissiveIntensity: 0.25 })
+      );
+      mallow.rotation.x = Math.PI / 2;
+      mallow.position.z = 0.92;
+      prop.add(stick, mallow);
+      prop.position.set(0, -0.54, 0.06);
+    } else if (action === 'eat_pizza') {
+      const slice = new THREE.Mesh(
+        new THREE.ConeGeometry(0.22, 0.34, 3),
+        new THREE.MeshStandardMaterial({ color: 0xfde047, roughness: 0.45 })
+      );
+      slice.rotation.x = Math.PI / 2;
+      const crust = new THREE.Mesh(
+        new THREE.BoxGeometry(0.32, 0.06, 0.08),
+        new THREE.MeshStandardMaterial({ color: 0xd97706 })
+      );
+      crust.position.z = -0.14;
+      prop.add(slice, crust);
+      prop.position.set(0, -0.56, 0.16);
+    } else if (action === 'eat_hotdog') {
+      const bun = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.34, 8), new THREE.MeshStandardMaterial({ color: 0xf59e0b }));
+      bun.rotation.x = Math.PI / 2;
+      const sausage = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.38, 8), new THREE.MeshStandardMaterial({ color: 0xdc2626 }));
+      sausage.rotation.x = Math.PI / 2;
+      sausage.position.y = 0.04;
+      prop.add(bun, sausage);
+      prop.position.set(0, -0.56, 0.16);
+    } else if (action === 'eat_donut') {
+      const donut = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.06, 8, 16), new THREE.MeshStandardMaterial({ color: 0xf472b6, roughness: 0.35 }));
+      donut.rotation.x = Math.PI / 2;
+      prop.add(donut);
+      prop.position.set(0, -0.56, 0.16);
+    } else if (action === 'eat_waffle') {
+      const waffle = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.06, 0.26), new THREE.MeshStandardMaterial({ color: 0xd97706 }));
+      const berry = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), new THREE.MeshStandardMaterial({ color: 0xef4444 }));
+      berry.position.y = 0.05;
+      prop.add(waffle, berry);
+      prop.position.set(0, -0.56, 0.16);
+    } else if (action === 'eat_popcorn') {
+      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.09, 0.24, 8), new THREE.MeshStandardMaterial({ color: 0xef4444 }));
+      const pop = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 8), new THREE.MeshStandardMaterial({ color: 0xfef08a }));
+      pop.position.y = 0.13;
+      prop.add(cup, pop);
+      prop.position.set(0, -0.56, 0.16);
+    } else if (action === 'eat_candy') {
+      const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.38, 6), new THREE.MeshStandardMaterial({ color: 0xffffff }));
+      const puff = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 10), new THREE.MeshStandardMaterial({ color: 0xf472b6, emissive: 0xec4899, emissiveIntensity: 0.25 }));
+      puff.position.y = 0.22;
+      prop.add(stick, puff);
+      prop.position.set(0, -0.52, 0.14);
+    } else if (action === 'eat_cupcake') {
+      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.08, 0.16, 8), new THREE.MeshStandardMaterial({ color: 0x0ea5e9 }));
+      const icing = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.14, 10), new THREE.MeshStandardMaterial({ color: 0xf472b6 }));
+      icing.position.y = 0.14;
+      prop.add(cup, icing);
+      prop.position.set(0, -0.56, 0.15);
+    } else if (action === 'eat_burger') {
+      const bunB = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.06, 10), new THREE.MeshStandardMaterial({ color: 0xd97706 }));
+      const patty = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.06, 10), new THREE.MeshStandardMaterial({ color: 0x78350f }));
+      patty.position.y = 0.05;
+      const bunT = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), new THREE.MeshStandardMaterial({ color: 0xf59e0b }));
+      bunT.scale.set(1, 0.65, 1);
+      bunT.position.y = 0.1;
+      prop.add(bunB, patty, bunT);
+      prop.position.set(0, -0.56, 0.16);
+    } else if (action === 'eat_fries') {
+      const box = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 0.08), new THREE.MeshStandardMaterial({ color: 0xef4444 }));
+      const fries = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.06), new THREE.MeshStandardMaterial({ color: 0xfde047 }));
+      fries.position.y = 0.12;
+      prop.add(box, fries);
+      prop.position.set(0, -0.56, 0.15);
+    } else if (action === 'drink_soda') {
+      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.08, 0.24, 10), new THREE.MeshStandardMaterial({ color: 0x38bdf8 }));
+      const straw = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.16, 6), new THREE.MeshStandardMaterial({ color: 0xffffff }));
+      straw.position.set(0.03, 0.16, 0);
+      straw.rotation.z = -0.35;
+      prop.add(cup, straw);
+      prop.position.set(0, -0.56, 0.15);
+    }
+    return prop;
+  }
+
   setMeshRideState(mesh, rideId, action = 'sit') {
     if (!mesh || !mesh.userData) return;
     const prevRide = mesh.userData.rideState;
@@ -617,43 +722,15 @@ class ClassMultiplayer {
       rideId,
       attraction: att,
       action,
-      actionUntil: action === 'sit' ? 0 : (performance.now() + 3400)
+      actionUntil: action === 'sit' ? 0 : (performance.now() + 3600)
     };
 
-    // Attach fun 3D props when drinking cocoa or roasting marshmallow by campfire
-    if (action === 'cocoa' || action === 'marshmallow') {
+    const isFoodAction = action === 'cocoa' || action === 'marshmallow' || action.startsWith('eat_') || action.startsWith('drink_');
+    if (isFoodAction) {
       this._clearRideProp(mesh);
       const rightArm = mesh.userData.animParts && mesh.userData.animParts.arms && mesh.userData.animParts.arms[1];
       if (rightArm) {
-        const prop = new THREE.Group();
-        if (action === 'cocoa') {
-          const mug = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.11, 0.09, 0.2, 10),
-            new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.4 })
-          );
-          const foam = new THREE.Mesh(
-            new THREE.SphereGeometry(0.095, 8, 8),
-            new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.6 })
-          );
-          foam.position.y = 0.09;
-          prop.add(mug, foam);
-          prop.position.set(0, -0.58, 0.14);
-        } else {
-          const stick = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.02, 0.02, 0.95, 6),
-            new THREE.MeshStandardMaterial({ color: 0x78350f })
-          );
-          stick.rotation.x = Math.PI / 2;
-          stick.position.z = 0.45;
-          const mallow = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.075, 0.075, 0.14, 10),
-            new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfef08a, emissiveIntensity: 0.25 })
-          );
-          mallow.rotation.x = Math.PI / 2;
-          mallow.position.z = 0.92;
-          prop.add(stick, mallow);
-          prop.position.set(0, -0.54, 0.06);
-        }
+        const prop = this._createRideFoodProp(action);
         rightArm.add(prop);
         mesh.userData.rideProp = { parent: rightArm, obj: prop };
       }
@@ -1119,11 +1196,12 @@ class ClassMultiplayer {
           ap.arms[1].rotation.x = -1.25 - Math.sin(t * 8) * 0.1;
           ap.arms[0].rotation.z = -0.22;
           ap.arms[1].rotation.z = 0.22;
-        } else if (activeAction === 'cocoa' || activeAction === 'marshmallow') {
+        } else if (activeAction === 'cocoa' || activeAction === 'marshmallow' || activeAction.startsWith('eat_') || activeAction.startsWith('drink_')) {
           ap.arms[0].rotation.x = -0.5;
           ap.arms[0].rotation.z = 0.22;
-          ap.arms[1].rotation.x = activeAction === 'cocoa' ? (-1.25 + Math.sin(t * 3) * 0.12) : -1.15;
-          ap.arms[1].rotation.z = -0.15;
+          const isEat = activeAction.startsWith('eat_') || activeAction.startsWith('drink_') || activeAction === 'cocoa';
+          ap.arms[1].rotation.x = isEat ? (-1.45 + Math.sin(t * 7.5) * 0.26) : -1.15;
+          ap.arms[1].rotation.z = -0.18;
         } else {
           ap.arms[0].rotation.x = -0.55;
           ap.arms[1].rotation.x = -0.55;
