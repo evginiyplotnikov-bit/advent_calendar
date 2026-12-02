@@ -2053,6 +2053,8 @@ class AdventApp {
       if (viewSubs) viewSubs.style.display = which === "subs" ? "flex" : "none";
       if (viewTasks) viewTasks.style.display = which === "tasks" ? "flex" : "none";
       if (viewPlayers) viewPlayers.style.display = which === "players" ? "flex" : "none";
+      const scrollBody = document.querySelector("#admin-modal .admin-modal-body");
+      if (scrollBody) scrollBody.scrollTop = 0;
     };
 
     if (tabSubs) {

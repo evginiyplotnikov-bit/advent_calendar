@@ -2060,6 +2060,148 @@ input:checked + .slider:before {
   background: rgba(168, 85, 247, 0.38);
 }
 
+/* Modern Teacher Admin Panel Layout (Sticky Header + Single Smooth Scroll) */
+.admin-modal-card {
+  max-width: 960px !important;
+  width: 95vw !important;
+  max-height: 90vh !important;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden !important;
+  background: linear-gradient(180deg, #0f172a 0%, #111827 100%);
+  border: 1px solid rgba(52, 211, 153, 0.3);
+}
+
+.admin-header-banner {
+  background: linear-gradient(135deg, #0f766e, #059669) !important;
+  padding: 16px 52px 14px 22px !important;
+  flex-shrink: 0;
+}
+
+.admin-header-banner .modal-day-title {
+  font-size: 1.25rem;
+}
+
+.admin-modal-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  scroll-behavior: smooth;
+  padding: 16px 22px 24px !important;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(52, 211, 153, 0.45) rgba(255, 255, 255, 0.05);
+}
+
+.admin-modal-body::-webkit-scrollbar {
+  width: 8px;
+}
+
+.admin-modal-body::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.04);
+  border-radius: 999px;
+}
+
+.admin-modal-body::-webkit-scrollbar-thumb {
+  background: rgba(52, 211, 153, 0.42);
+  border-radius: 999px;
+}
+
+.admin-modal-body::-webkit-scrollbar-thumb:hover {
+  background: rgba(52, 211, 153, 0.7);
+}
+
+.admin-modal-card #admin-panel-content {
+  gap: 14px !important;
+}
+
+.admin-modal-card .admin-tabs-header {
+  position: sticky;
+  top: -16px;
+  z-index: 15;
+  background: rgba(15, 23, 42, 0.96);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  margin: -16px -22px 0;
+  padding: 12px 22px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  flex-wrap: nowrap;
+  scrollbar-width: none;
+}
+
+.admin-modal-card .admin-tabs-header::-webkit-scrollbar {
+  display: none;
+}
+
+.admin-modal-card .admin-tabs-header .btn-icon {
+  white-space: nowrap;
+  flex: 1 0 auto;
+  justify-content: center;
+  border-radius: 999px !important;
+  padding: 9px 16px !important;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.admin-modal-card .admin-tabs-header .btn-icon.active-tab {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.32), rgba(5, 150, 105, 0.45));
+  border-color: rgba(52, 211, 153, 0.7);
+  color: #ecfdf5;
+  box-shadow: 0 4px 14px rgba(16, 185, 129, 0.25);
+}
+
+/* Remove double scroll: let admin-modal-body handle smooth single scroll */
+.admin-modal-card .admin-submissions-list {
+  max-height: none;
+  overflow-y: visible;
+  padding-right: 0;
+  gap: 10px;
+}
+
+.admin-modal-card .admin-sub-card {
+  transition: transform 0.15s ease, border-color 0.15s ease;
+}
+
+.admin-modal-card .admin-sub-card:hover {
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+@media (max-width: 640px) {
+  .admin-modal-card {
+    width: 100% !important;
+    max-height: 94dvh !important;
+    border-radius: 18px !important;
+  }
+
+  .admin-header-banner {
+    padding: 12px 46px 10px 14px !important;
+  }
+
+  .admin-header-banner .modal-day-title {
+    font-size: 1.02rem;
+  }
+
+  .admin-modal-body {
+    padding: 12px 14px 20px !important;
+  }
+
+  .admin-modal-card .admin-tabs-header {
+    top: -12px;
+    margin: -12px -14px 0;
+    padding: 10px 14px;
+    gap: 6px;
+  }
+
+  .admin-modal-card .admin-tabs-header .btn-icon {
+    flex: 0 0 auto;
+    font-size: 0.78rem;
+    padding: 8px 12px !important;
+  }
+}
+
 @media (max-width: 600px) {
   .player-action-menu {
     left: 50% !important;
