@@ -21,8 +21,11 @@ class ClassMultiplayer {
     this.onToast = null;
     this.onPlayerInteract = null;
     this.onProfileAwarded = null;
+    this.onPlayerRide = null;
     this.activeSnowballs = [];
     this.activeSparks = [];
+    this._tmpVec = new THREE.Vector3();
+    this._tmpQuat = new THREE.Quaternion();
 
     this.init();
   }
@@ -263,6 +266,12 @@ class ClassMultiplayer {
       case 'profile_awarded':
         if (this.onProfileAwarded) {
           this.onProfileAwarded(msg);
+        }
+        break;
+
+      case 'player_ride':
+        if (this.onPlayerRide) {
+          this.onPlayerRide(msg);
         }
         break;
     }
@@ -553,6 +562,104 @@ class ClassMultiplayer {
       targetName,
       action
     });
+  }
+
+  sendRide(rideId, action = 'sit') {
+    this.send({
+      type: 'player_ride',
+      rideId,
+      action
+    });
+  }
+
+  _clearRideProp(mesh) {
+    if (!mesh || !mesh.userData || !mesh.userData.rideProp) return;
+    const { parent, obj } = mesh.userData.rideProp;
+    if (parent && obj) parent.remove(obj);
+    if (obj) {
+      obj.traverse(ch => {
+        if (ch.geometry) ch.geometry.dispose();
+        if (ch.material) ch.material.dispose();
+      });
+    }
+    mesh.userData.rideProp = null;
+  }
+
+  setMeshRideState(mesh, rideId, action = 'sit') {
+    if (!mesh || !mesh.userData) return;
+    const prevRide = mesh.userData.rideState;
+
+    if (!rideId || action === 'leave') {
+      if (prevRide && prevRide.attraction && prevRide.attraction.state) {
+        prevRide.attraction.state.occupied = false;
+      }
+      mesh.userData.rideState = null;
+      this._clearRideProp(mesh);
+      mesh.quaternion.set(0, 0, 0, 1);
+      mesh.position.y = 0;
+      this._resetAnimPartsPose(mesh);
+      if (prevRide && prevRide.attraction && prevRide.attraction.exitPos) {
+        const ep = prevRide.attraction.exitPos;
+        mesh.position.set(ep.x, 0, ep.z);
+        mesh.userData.targetX = ep.x;
+        mesh.userData.targetZ = ep.z;
+      }
+      return;
+    }
+
+    const att = this.scene3D && this.scene3D.attractions
+      ? this.scene3D.attractions.find(a => a.id === rideId)
+      : null;
+    if (!att) return;
+
+    if (att.state) att.state.occupied = true;
+    mesh.userData.rideState = {
+      rideId,
+      attraction: att,
+      action,
+      actionUntil: action === 'sit' ? 0 : (performance.now() + 3400)
+    };
+
+    // Attach fun 3D props when drinking cocoa or roasting marshmallow by campfire
+    if (action === 'cocoa' || action === 'marshmallow') {
+      this._clearRideProp(mesh);
+      const rightArm = mesh.userData.animParts && mesh.userData.animParts.arms && mesh.userData.animParts.arms[1];
+      if (rightArm) {
+        const prop = new THREE.Group();
+        if (action === 'cocoa') {
+          const mug = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.11, 0.09, 0.2, 10),
+            new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.4 })
+          );
+          const foam = new THREE.Mesh(
+            new THREE.SphereGeometry(0.095, 8, 8),
+            new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.6 })
+          );
+          foam.position.y = 0.09;
+          prop.add(mug, foam);
+          prop.position.set(0, -0.58, 0.14);
+        } else {
+          const stick = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.02, 0.02, 0.95, 6),
+            new THREE.MeshStandardMaterial({ color: 0x78350f })
+          );
+          stick.rotation.x = Math.PI / 2;
+          stick.position.z = 0.45;
+          const mallow = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.075, 0.075, 0.14, 10),
+            new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfef08a, emissiveIntensity: 0.25 })
+          );
+          mallow.rotation.x = Math.PI / 2;
+          mallow.position.z = 0.92;
+          prop.add(stick, mallow);
+          prop.position.set(0, -0.54, 0.06);
+        }
+        rightArm.add(prop);
+        mesh.userData.rideProp = { parent: rightArm, obj: prop };
+      }
+    } else if (action === 'warm' || action === 'sit') {
+      this._clearRideProp(mesh);
+    }
   }
 
   _clearEmoteSprite(mesh) {
@@ -979,6 +1086,65 @@ class ClassMultiplayer {
   }
 
   _stepPlayerMotionAndEmote(mesh, targetX, targetZ, moveLerp, walkStep, bobHeight, idlePhase, nowMs) {
+    const ride = mesh.userData && mesh.userData.rideState;
+    if (ride && ride.attraction && ride.attraction.seatAnchor) {
+      const anchor = ride.attraction.seatAnchor;
+      anchor.getWorldPosition(this._tmpVec);
+      anchor.getWorldQuaternion(this._tmpQuat);
+      mesh.position.copy(this._tmpVec);
+      mesh.quaternion.copy(this._tmpQuat);
+      // Lower slightly along seat normal so torso sits right on seat with legs bent forward
+      mesh.translateY(-0.42);
+
+      const ap = mesh.userData.animParts || {};
+      if (ap.legs) {
+        ap.legs.forEach(leg => { leg.rotation.x = -1.32; });
+      }
+
+      const activeAction = (ride.actionUntil && nowMs < ride.actionUntil) ? ride.action : 'sit';
+      const t = nowMs * 0.001;
+      if (ap.arms && ap.arms.length >= 2) {
+        if (activeAction === 'boost' || activeAction === 'trick') {
+          ap.arms[0].rotation.x = 0;
+          ap.arms[1].rotation.x = 0;
+          ap.arms[0].rotation.z = 2.45 + Math.sin(t * 14) * 0.3;
+          ap.arms[1].rotation.z = -2.45 - Math.sin(t * 14) * 0.3;
+        } else if (activeAction === 'bell') {
+          ap.arms[0].rotation.x = -0.55;
+          ap.arms[0].rotation.z = 0.25;
+          ap.arms[1].rotation.x = -0.7;
+          ap.arms[1].rotation.z = -1.8 + Math.sin(t * 20) * 0.45;
+        } else if (activeAction === 'warm') {
+          ap.arms[0].rotation.x = -1.25 + Math.sin(t * 8) * 0.1;
+          ap.arms[1].rotation.x = -1.25 - Math.sin(t * 8) * 0.1;
+          ap.arms[0].rotation.z = -0.22;
+          ap.arms[1].rotation.z = 0.22;
+        } else if (activeAction === 'cocoa' || activeAction === 'marshmallow') {
+          ap.arms[0].rotation.x = -0.5;
+          ap.arms[0].rotation.z = 0.22;
+          ap.arms[1].rotation.x = activeAction === 'cocoa' ? (-1.25 + Math.sin(t * 3) * 0.12) : -1.15;
+          ap.arms[1].rotation.z = -0.15;
+        } else {
+          ap.arms[0].rotation.x = -0.55;
+          ap.arms[1].rotation.x = -0.55;
+          ap.arms[0].rotation.z = 0.22;
+          ap.arms[1].rotation.z = -0.22;
+        }
+      }
+
+      if (mesh.userData.emote) {
+        const em = mesh.userData.emote;
+        const emElapsed = nowMs - em.startedAt;
+        if (emElapsed >= em.duration) {
+          this._clearEmoteSprite(mesh);
+          mesh.userData.emote = null;
+        } else if (mesh.userData.emoteSprite) {
+          mesh.userData.emoteSprite.position.y = 5.05 + Math.sin(t * 5) * 0.08;
+        }
+      }
+      return;
+    }
+
     const hasEmote = Boolean(mesh.userData && mesh.userData.emote);
     if (hasEmote && mesh.userData.emote.locksMovement) {
       this.updateMeshEmote(mesh, nowMs);

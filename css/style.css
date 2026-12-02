@@ -2202,6 +2202,83 @@ input:checked + .slider:before {
   }
 }
 
+/* Park Button & Ride HUD */
+.btn-park {
+  background: linear-gradient(135deg, rgba(236, 72, 153, 0.35), rgba(168, 85, 247, 0.4));
+  border-color: rgba(244, 114, 182, 0.55);
+  color: #fdf2f8;
+}
+
+.btn-park:hover {
+  background: linear-gradient(135deg, rgba(236, 72, 153, 0.55), rgba(168, 85, 247, 0.6));
+  border-color: rgba(244, 114, 182, 0.85);
+}
+
+.ride-hud {
+  position: fixed;
+  bottom: 72px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 55;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  background: rgba(15, 23, 42, 0.92);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1.5px solid rgba(251, 191, 36, 0.55);
+  border-radius: 20px;
+  padding: 10px 16px 12px;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55), 0 0 24px rgba(236, 72, 153, 0.25);
+  max-width: 94vw;
+}
+
+.ride-hud-title {
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: #fde047;
+  letter-spacing: 0.3px;
+}
+
+.ride-hud-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.ride-act-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 13px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(59, 130, 246, 0.24);
+  color: #f8fafc;
+  font-family: var(--font-body);
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+
+.ride-act-btn:hover {
+  background: rgba(59, 130, 246, 0.45);
+  transform: translateY(-1px);
+}
+
+.ride-act-btn.leave {
+  background: rgba(239, 68, 68, 0.22);
+  border-color: rgba(248, 113, 113, 0.45);
+  color: #fecaca;
+}
+
+.ride-act-btn.leave:hover {
+  background: rgba(239, 68, 68, 0.42);
+}
+
 @media (max-width: 600px) {
   .player-action-menu {
     left: 50% !important;

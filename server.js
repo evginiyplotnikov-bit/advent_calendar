@@ -415,8 +415,8 @@ function handleClientMessage(client, msg) {
 
     case 'move':
       if (typeof msg.x === 'number' && typeof msg.z === 'number') {
-        client.x = Math.max(-148, Math.min(148, msg.x));
-        client.z = Math.max(-148, Math.min(148, msg.z));
+        client.x = Math.max(-198, Math.min(198, msg.x));
+        client.z = Math.max(-198, Math.min(198, msg.z));
 
         broadcast({
           type: 'player_moved',
@@ -426,6 +426,23 @@ function handleClientMessage(client, msg) {
         }, client.socket);
       }
       break;
+
+    case 'player_ride': {
+      if (!client.joined) return;
+      const allowedRides = new Set(['sled', 'swing', 'carousel', 'campfire']);
+      const allowedActions = new Set(['sit', 'boost', 'trick', 'bell', 'cocoa', 'marshmallow', 'warm', 'leave']);
+      const rideId = allowedRides.has(msg.rideId) ? msg.rideId : null;
+      const action = allowedActions.has(msg.action) ? msg.action : 'sit';
+      broadcast({
+        type: 'player_ride',
+        id: client.id,
+        name: client.name,
+        avatar: client.avatar || '⭐',
+        rideId: action === 'leave' ? null : rideId,
+        action
+      });
+      break;
+    }
 
     case 'complete_task':
       client.completedCount = (client.completedCount || 0) + 1;
