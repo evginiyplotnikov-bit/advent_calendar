@@ -490,17 +490,29 @@ function handleClientMessage(client, msg) {
   }
 }
 
-async function processAndSaveSubmission({ studentName, avatar, day, xp, mediaData, mediaType, comment }, res) {
+async function processAndSaveSubmission({ studentName, avatar, day, xp, mediaBuffer, mimeType, mediaData, mediaType, comment }, res) {
   const cleanName = (studentName || '').trim().substring(0, 30);
   const dayNum = parseInt(day, 10);
   const xpNum = parseInt(xp, 10) || 50;
   const cleanAvatar = avatar || '⭐';
-  const rawMedia = mediaData || '';
-  const resolvedType = mediaType || (rawMedia.startsWith('data:video/') ? 'video' : 'image');
   const cleanComment = (comment || '').trim().substring(0, 500);
-  const isValidMedia = rawMedia.startsWith('data:image/') || rawMedia.startsWith('data:video/');
 
-  if (!cleanName || !dayNum || dayNum < 1 || dayNum > 31 || !isValidMedia) {
+  let buf = Buffer.isBuffer(mediaBuffer) && mediaBuffer.length > 0 ? mediaBuffer : null;
+  let resolvedMime = (mimeType || '').split(';')[0].trim().toLowerCase();
+
+  if (!buf && typeof mediaData === 'string') {
+    const isDataMedia = mediaData.startsWith('data:image/') || mediaData.startsWith('data:video/');
+    const commaIdx = isDataMedia ? mediaData.indexOf(',') : -1;
+    if (commaIdx !== -1) {
+      resolvedMime = mediaData.slice(5, commaIdx).split(';')[0].trim().toLowerCase();
+      buf = Buffer.from(mediaData.slice(commaIdx + 1), 'base64');
+    }
+  }
+
+  const resolvedType = mediaType || (resolvedMime.startsWith('video/') ? 'video' : 'image');
+  if (!resolvedMime) resolvedMime = resolvedType === 'video' ? 'video/mp4' : 'image/jpeg';
+
+  if (!cleanName || !dayNum || dayNum < 1 || dayNum > 31 || !buf || buf.length === 0) {
     res.writeHead(400, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({ success: false, error: 'Потрібне імʼя, день та файл звіту (фото або відео)' }));
     return;
@@ -545,7 +557,8 @@ async function processAndSaveSubmission({ studentName, avatar, day, xp, mediaDat
     day: dayNum,
     xp: xpNum,
     mediaType: resolvedType,
-    mediaData: rawMedia,
+    mimeType: resolvedMime,
+    hasMedia: true,
     comment: cleanComment,
     status: 'pending',
     submittedAt: new Date().toISOString(),
@@ -553,7 +566,7 @@ async function processAndSaveSubmission({ studentName, avatar, day, xp, mediaDat
     rejectReason: ''
   };
 
-  await db.upsertSubmissionAsync(submission);
+  await db.upsertSubmissionAsync(submission, buf, resolvedMime);
 
   // Notify connected clients (e.g. open Admin panel)
   broadcast({
@@ -568,7 +581,7 @@ async function processAndSaveSubmission({ studentName, avatar, day, xp, mediaDat
   res.writeHead(200, { 'Content-Type': 'application/json' });
   res.end(JSON.stringify({
     success: true,
-    submission: { ...submission, mediaData: undefined, imageData: undefined }
+    submission
   }));
 }
 
@@ -700,13 +713,13 @@ const server = http.createServer((req, res) => {
           mimeType = mediaType === 'image' ? 'image/jpeg' : 'video/mp4';
         }
         const buf = Buffer.concat(chunks);
+        chunks.length = 0;
         if (buf.length === 0) {
           res.writeHead(400, { 'Content-Type': 'application/json' });
           res.end(JSON.stringify({ success: false, error: 'Порожній файл' }));
           return;
         }
-        const mediaData = `data:${mimeType};base64,${buf.toString('base64')}`;
-        await processAndSaveSubmission({ studentName, avatar, day, xp, mediaData, mediaType, comment }, res);
+        await processAndSaveSubmission({ studentName, avatar, day, xp, mediaBuffer: buf, mimeType, mediaType, comment }, res);
       } catch (err) {
         console.error('Raw submission upload error:', err);
         res.writeHead(500, { 'Content-Type': 'application/json' });
@@ -734,6 +747,7 @@ const server = http.createServer((req, res) => {
       if (tooLarge) return;
       try {
         const data = JSON.parse(body);
+        body = '';
         await processAndSaveSubmission({
           studentName: data.studentName,
           avatar: data.avatar,
@@ -800,7 +814,7 @@ const server = http.createServer((req, res) => {
         day: s.day,
         xp: s.xp,
         mediaType: mType,
-        hasMedia: Boolean(rawMedia),
+        hasMedia: Boolean(s.hasMedia || rawMedia),
         comment: s.comment || '',
         status: s.status,
         submittedAt: s.submittedAt,
@@ -834,7 +848,7 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  // REST API: Stream binary photo/video media for a submission (supports HTTP Range for video & direct download)
+  // REST API: Stream binary photo/video media from disk/MongoDB (supports HTTP Range for video & direct download)
   if (pathname === '/api/admin/media' && req.method === 'GET') {
     const pin = req.headers['x-admin-pin'] || urlObj.searchParams.get('pin') || '';
     if (pin !== ADMIN_PIN) {
@@ -847,62 +861,61 @@ const server = http.createServer((req, res) => {
     const isDownload = urlObj.searchParams.get('download') === '1';
     const subs = loadSubmissions();
     const sub = subs.find(s => s.id === id);
-    const rawDataUrl = sub ? (sub.mediaData || sub.imageData || '') : '';
 
-    if (!sub || !rawDataUrl) {
-      res.writeHead(404, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ success: false, error: 'Медіафайл не знайдено' }));
-      return;
-    }
+    (async () => {
+      try {
+        const mediaInfo = sub ? await db.getSubmissionMediaFile(id) : null;
+        if (!sub || !mediaInfo) {
+          res.writeHead(404, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ success: false, error: 'Медіафайл не знайдено' }));
+          return;
+        }
 
-    const commaIdx = rawDataUrl.indexOf(',');
-    if (commaIdx === -1) {
-      res.writeHead(400);
-      res.end('Invalid media');
-      return;
-    }
+        const { filePath, size, mimeType } = mediaInfo;
+        const headers = {
+          'Content-Type': mimeType,
+          'Accept-Ranges': 'bytes',
+          'Cache-Control': 'private, max-age=3600'
+        };
 
-    const meta = rawDataUrl.slice(5, commaIdx); // e.g. image/jpeg;base64
-    const mimeType = meta.split(';')[0] || 'application/octet-stream';
-    const fileBuf = Buffer.from(rawDataUrl.slice(commaIdx + 1), 'base64');
+        if (isDownload) {
+          const subType = (mimeType.split('/')[1] || '').split('+')[0].toLowerCase();
+          const extMap = { jpeg: 'jpg', quicktime: 'mov', 'x-msvideo': 'avi', 'x-matroska': 'mkv' };
+          const ext = extMap[subType] || subType || (mimeType.startsWith('video/') ? 'mp4' : 'png');
+          const safeName = (sub.studentName || 'Учень').replace(/[\\/:*?"<>|]/g, '_').trim().replace(/\s+/g, '_');
+          const filename = `Звіт_День_${sub.day}_${safeName}.${ext}`;
+          headers['Content-Disposition'] = `attachment; filename*=UTF-8''${encodeURIComponent(filename)}`;
+        }
 
-    const headers = {
-      'Content-Type': mimeType,
-      'Accept-Ranges': 'bytes',
-      'Cache-Control': 'private, max-age=3600'
-    };
+        const range = req.headers.range;
+        if (range && range.startsWith('bytes=')) {
+          const parts = range.replace(/bytes=/, '').split('-');
+          const start = parseInt(parts[0], 10);
+          const end = parts[1] ? Math.min(parseInt(parts[1], 10), size - 1) : size - 1;
+          if (!isNaN(start) && start >= 0 && start < size && end >= start) {
+            res.writeHead(206, {
+              ...headers,
+              'Content-Range': `bytes ${start}-${end}/${size}`,
+              'Content-Length': (end - start) + 1
+            });
+            fs.createReadStream(filePath, { start, end }).pipe(res);
+            return;
+          }
+        }
 
-    if (isDownload) {
-      const subType = (mimeType.split('/')[1] || '').split('+')[0].toLowerCase();
-      const extMap = { jpeg: 'jpg', quicktime: 'mov', 'x-msvideo': 'avi', 'x-matroska': 'mkv' };
-      const ext = extMap[subType] || subType || (mimeType.startsWith('video/') ? 'mp4' : 'png');
-      const safeName = (sub.studentName || 'Учень').replace(/[\\/:*?"<>|]/g, '_').trim().replace(/\s+/g, '_');
-      const filename = `Звіт_День_${sub.day}_${safeName}.${ext}`;
-      headers['Content-Disposition'] = `attachment; filename*=UTF-8''${encodeURIComponent(filename)}`;
-    }
-
-    const range = req.headers.range;
-    if (range && range.startsWith('bytes=')) {
-      const parts = range.replace(/bytes=/, '').split('-');
-      const start = parseInt(parts[0], 10);
-      const end = parts[1] ? Math.min(parseInt(parts[1], 10), fileBuf.length - 1) : fileBuf.length - 1;
-      if (!isNaN(start) && start >= 0 && start < fileBuf.length && end >= start) {
-        const chunk = fileBuf.subarray(start, end + 1);
-        res.writeHead(206, {
+        res.writeHead(200, {
           ...headers,
-          'Content-Range': `bytes ${start}-${end}/${fileBuf.length}`,
-          'Content-Length': chunk.length
+          'Content-Length': size
         });
-        res.end(chunk);
-        return;
+        fs.createReadStream(filePath).pipe(res);
+      } catch (err) {
+        console.error('Media stream error:', err);
+        if (!res.headersSent) {
+          res.writeHead(500, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ success: false, error: 'Помилка читання медіафайлу' }));
+        }
       }
-    }
-
-    res.writeHead(200, {
-      ...headers,
-      'Content-Length': fileBuf.length
-    });
-    res.end(fileBuf);
+    })();
     return;
   }
 
@@ -945,8 +958,8 @@ const server = http.createServer((req, res) => {
           db.deleteSubmission(sub.id);
         } else {
           // DELETE SCREENSHOT/VIDEO TO SAVE DISK & MEMORY AFTER APPROVAL
-          sub.imageData = null;
-          sub.mediaData = null;
+          await db.clearSubmissionMedia(sub.id);
+          sub.hasMedia = false;
           await db.upsertSubmissionAsync(sub);
         }
 
@@ -1119,8 +1132,8 @@ const server = http.createServer((req, res) => {
             srcSub.status = 'approved';
             if (dayNum !== null) srcSub.day = dayNum;
             srcSub.reviewedAt = new Date().toISOString();
-            srcSub.imageData = null;
-            srcSub.mediaData = null;
+            await db.clearSubmissionMedia(srcSub.id);
+            srcSub.hasMedia = false;
             await db.upsertSubmissionAsync(srcSub);
           }
         }
@@ -1271,10 +1284,13 @@ setupWebSocketServer(server);
 
 db.init(loadDefaultTasksFromJS).then(() => {
   server.listen(PORT, '0.0.0.0', () => {
+    const mem = process.memoryUsage();
+    const rssMb = Math.round(mem.rss / 1024 / 1024);
+    const heapMb = Math.round(mem.heapUsed / 1024 / 1024);
     console.log(`====================================================`);
     console.log(`⭐ 6-Л «Майбутні зірочки» Адвент-Календар 2026 ⭐`);
     console.log(`Сервер працює 24/7 на порті: ${PORT}`);
-    console.log(`Сховище: ${db.isMongoConnected() ? 'MongoDB 🍃' : 'Локальні JSON-файли 💾'}`);
+    console.log(`Сховище: ${db.isMongoConnected() ? 'MongoDB 🍃' : 'Локальні JSON-файли 💾'} (RAM: ${rssMb} MB, Heap: ${heapMb} MB)`);
     console.log(`Локальне посилання: http://localhost:${PORT}`);
     console.log(`====================================================`);
   });
