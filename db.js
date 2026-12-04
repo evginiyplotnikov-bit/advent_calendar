@@ -50,6 +50,34 @@ function getMediaFilePath(subId) {
   return path.join(MEDIA_DIR, `${safeId}.bin`);
 }
 
+function createTempUploadPath() {
+  ensureDataFiles();
+  return path.join(MEDIA_DIR, `tmp_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.bin`);
+}
+
+async function pruneMediaDiskCache(maxBytes = 80 * 1024 * 1024) {
+  if (!mongoConnected) return;
+  try {
+    const names = await fs.promises.readdir(MEDIA_DIR);
+    const files = [];
+    let total = 0;
+    for (const n of names) {
+      if (!n.endsWith('.bin') || n.startsWith('tmp_')) continue;
+      const p = path.join(MEDIA_DIR, n);
+      const st = await fs.promises.stat(p);
+      total += st.size;
+      files.push({ p, size: st.size, mtime: st.mtimeMs });
+    }
+    if (total <= maxBytes) return;
+    files.sort((a, b) => a.mtime - b.mtime);
+    for (const f of files) {
+      if (total <= maxBytes * 0.7) break;
+      await fs.promises.unlink(f.p).catch(() => {});
+      total -= f.size;
+    }
+  } catch (e) {}
+}
+
 function parseDataUrl(rawDataUrl) {
   if (!rawDataUrl || typeof rawDataUrl !== 'string') return null;
   const commaIdx = rawDataUrl.indexOf(',');
@@ -175,6 +203,8 @@ async function init(defaultTasksLoader) {
 
   try {
     mongoClient = new MongoClient(uri, {
+      maxPoolSize: 4,
+      minPoolSize: 0,
       serverSelectionTimeoutMS: 5000,
       connectTimeoutMS: 5000
     });
@@ -305,28 +335,63 @@ async function upsertProfileToMongo(profile) {
   }
 }
 
-async function upsertSubmissionToMongo(meta, mediaBuffer = null, mimeType = null) {
+async function upsertSubmissionToMongo(meta, mediaSource = null, mimeType = null) {
   if (!mongoConnected || !mongoDb || !meta || !meta.id) return;
   try {
     const subsCol = mongoDb.collection('submissions');
     const chunksCol = mongoDb.collection('submission_chunks');
 
-    if (mediaBuffer && mediaBuffer.length > 0) {
-      const totalChunks = Math.ceil(mediaBuffer.length / CHUNK_BYTES);
-      await chunksCol.deleteMany({ subId: meta.id });
+    const isFileSource = mediaSource && typeof mediaSource === 'object' && !Buffer.isBuffer(mediaSource) && mediaSource.filePath;
+    const isBufSource = Buffer.isBuffer(mediaSource) && mediaSource.length > 0;
+
+    if (isFileSource || isBufSource) {
       const resolvedMime = mimeType || meta.mimeType || 'application/octet-stream';
-      for (let i = 0; i < totalChunks; i++) {
-        const slice = mediaBuffer.subarray(i * CHUNK_BYTES, (i + 1) * CHUNK_BYTES);
-        await chunksCol.insertOne({
-          _id: `${meta.id}_${i}`,
-          subId: meta.id,
-          idx: i,
-          mimeType: resolvedMime,
-          bin: slice
-        });
+      await chunksCol.deleteMany({ subId: meta.id });
+      let totalChunks = 0;
+
+      if (isFileSource) {
+        const fh = await fs.promises.open(mediaSource.filePath, 'r');
+        try {
+          const st = await fh.stat();
+          totalChunks = Math.max(1, Math.ceil(st.size / CHUNK_BYTES));
+          const readBuf = Buffer.allocUnsafe(Math.min(CHUNK_BYTES, Math.max(1, st.size)));
+          let offset = 0;
+          let idx = 0;
+          while (offset < st.size) {
+            const toRead = Math.min(CHUNK_BYTES, st.size - offset);
+            const { bytesRead } = await fh.read(readBuf, 0, toRead, offset);
+            if (bytesRead <= 0) break;
+            await chunksCol.insertOne({
+              _id: `${meta.id}_${idx}`,
+              subId: meta.id,
+              idx,
+              mimeType: resolvedMime,
+              bin: Buffer.from(readBuf.subarray(0, bytesRead))
+            });
+            offset += bytesRead;
+            idx++;
+          }
+          totalChunks = idx;
+        } finally {
+          await fh.close();
+        }
+      } else {
+        totalChunks = Math.ceil(mediaSource.length / CHUNK_BYTES);
+        for (let i = 0; i < totalChunks; i++) {
+          const slice = mediaSource.subarray(i * CHUNK_BYTES, (i + 1) * CHUNK_BYTES);
+          await chunksCol.insertOne({
+            _id: `${meta.id}_${i}`,
+            subId: meta.id,
+            idx: i,
+            mimeType: resolvedMime,
+            bin: slice
+          });
+        }
       }
+
       const doc = { ...meta, mimeType: resolvedMime, hasMedia: true, mediaData: null, imageData: null, chunkCount: totalChunks };
       await subsCol.replaceOne({ _id: meta.id }, { _id: meta.id, ...doc }, { upsert: true });
+      pruneMediaDiskCache();
     } else if (meta.hasMedia === false) {
       await chunksCol.deleteMany({ subId: meta.id });
       const doc = { ...meta, hasMedia: false, mediaData: null, imageData: null, chunkCount: 0 };
@@ -363,52 +428,81 @@ async function getSubmissionMediaFile(subId) {
 
   try {
     const chunksCol = mongoDb.collection('submission_chunks');
-    const chunks = await chunksCol.find({ subId }).sort({ idx: 1 }).toArray();
-    let mediaBuffer = null;
+    const cursor = chunksCol.find({ subId }).sort({ idx: 1 });
     let resolvedMime = meta.mimeType || (meta.mediaType === 'video' ? 'video/mp4' : 'image/jpeg');
+    let chunkIndex = 0;
+    let legacyStrChunks = null;
+    const tmpOut = `${filePath}.dl`;
+    let ws = null;
+    let totalWritten = 0;
 
-    if (chunks.length > 0) {
-      if (chunks[0].bin) {
-        const bufs = chunks.map(c => {
-          if (Buffer.isBuffer(c.bin)) return c.bin;
-          if (c.bin && c.bin.buffer) return Buffer.from(c.bin.buffer);
-          if (c.bin && typeof c.bin.value === 'function') return Buffer.from(c.bin.value(true));
-          return Buffer.alloc(0);
-        });
-        mediaBuffer = Buffer.concat(bufs);
-        if (chunks[0].mimeType) resolvedMime = chunks[0].mimeType;
-      } else if (typeof chunks[0].data === 'string') {
-        const joined = chunks.map(c => c.data).join('');
-        const parsed = parseDataUrl(joined);
-        if (parsed) {
-          mediaBuffer = parsed.buffer;
-          resolvedMime = parsed.mimeType;
+    try {
+      while (await cursor.hasNext()) {
+        const c = await cursor.next();
+        if (c.bin) {
+          if (!ws) ws = fs.createWriteStream(tmpOut);
+          if (c.mimeType && chunkIndex === 0) resolvedMime = c.mimeType;
+          const chunkBuf = Buffer.isBuffer(c.bin)
+            ? c.bin
+            : (c.bin.buffer ? Buffer.from(c.bin.buffer) : (typeof c.bin.value === 'function' ? Buffer.from(c.bin.value(true)) : Buffer.alloc(0)));
+          if (chunkBuf.length > 0) {
+            totalWritten += chunkBuf.length;
+            if (!ws.write(chunkBuf)) {
+              await new Promise(r => ws.once('drain', r));
+            }
+          }
+        } else if (typeof c.data === 'string') {
+          if (!legacyStrChunks) legacyStrChunks = [];
+          legacyStrChunks.push(c.data);
         }
+        chunkIndex++;
       }
-    } else {
-      // Legacy fallback: single small submission document with inline base64
-      const subsCol = mongoDb.collection('submissions');
-      const doc = await subsCol.findOne(
-        { $or: [{ _id: subId }, { id: subId }] },
-        { projection: { mediaData: 1, imageData: 1 } }
-      );
-      const raw = doc ? (doc.mediaData || doc.imageData || '') : '';
-      const parsed = parseDataUrl(raw);
-      if (parsed) {
-        mediaBuffer = parsed.buffer;
-        resolvedMime = parsed.mimeType;
+      if (ws) {
+        await new Promise((resolve, reject) => {
+          ws.on('finish', resolve);
+          ws.on('error', reject);
+          ws.end();
+        });
+      }
+    } finally {
+      await cursor.close().catch(() => {});
+    }
+
+    if (totalWritten > 0) {
+      await fs.promises.rename(tmpOut, filePath);
+      meta.mimeType = resolvedMime;
+      pruneMediaDiskCache();
+      return { filePath, size: totalWritten, mimeType: resolvedMime };
+    }
+
+    if (legacyStrChunks && legacyStrChunks.length > 0) {
+      const parsed = parseDataUrl(legacyStrChunks.join(''));
+      legacyStrChunks = null;
+      if (parsed && parsed.buffer.length > 0) {
+        await fs.promises.writeFile(filePath, parsed.buffer);
+        meta.mimeType = parsed.mimeType;
+        pruneMediaDiskCache();
+        return { filePath, size: parsed.buffer.length, mimeType: parsed.mimeType };
       }
     }
 
-    if (!mediaBuffer || mediaBuffer.length === 0) return null;
+    // Legacy fallback: single small submission document with inline base64
+    const subsCol = mongoDb.collection('submissions');
+    const doc = await subsCol.findOne(
+      { $or: [{ _id: subId }, { id: subId }] },
+      { projection: { mediaData: 1, imageData: 1 } }
+    );
+    const raw = doc ? (doc.mediaData || doc.imageData || '') : '';
+    const parsed = parseDataUrl(raw);
+    if (!parsed || parsed.buffer.length === 0) return null;
 
-    // Cache to disk so HTTP Range seeks stream directly from disk without reloading Mongo chunks
-    await fs.promises.writeFile(filePath, mediaBuffer);
-    meta.mimeType = resolvedMime;
+    await fs.promises.writeFile(filePath, parsed.buffer);
+    meta.mimeType = parsed.mimeType;
+    pruneMediaDiskCache();
     return {
       filePath,
-      size: mediaBuffer.length,
-      mimeType: resolvedMime
+      size: parsed.buffer.length,
+      mimeType: parsed.mimeType
     };
   } catch (err) {
     console.error('MongoDB getSubmissionMediaFile error:', err.message);
@@ -507,14 +601,22 @@ function getSubmissions() {
   return memSubmissions;
 }
 
-async function upsertSubmissionAsync(sub, mediaBuffer = null, mimeType = null) {
-  const hasMedia = mediaBuffer && mediaBuffer.length > 0
+async function upsertSubmissionAsync(sub, mediaSource = null, mimeType = null) {
+  const isTmpFile = mediaSource && typeof mediaSource === 'object' && !Buffer.isBuffer(mediaSource) && mediaSource.tmpPath;
+  const isBuf = Buffer.isBuffer(mediaSource) && mediaSource.length > 0;
+  const hasMedia = (isTmpFile || isBuf)
     ? true
     : (sub.hasMedia !== undefined ? Boolean(sub.hasMedia) : false);
   const meta = stripToMeta(sub, hasMedia, mimeType);
+  const finalPath = getMediaFilePath(meta.id);
 
-  if (mediaBuffer && mediaBuffer.length > 0) {
-    await fs.promises.writeFile(getMediaFilePath(meta.id), mediaBuffer);
+  let mongoMediaSource = null;
+  if (isTmpFile) {
+    await fs.promises.rename(mediaSource.tmpPath, finalPath);
+    mongoMediaSource = { filePath: finalPath };
+  } else if (isBuf) {
+    await fs.promises.writeFile(finalPath, mediaSource);
+    mongoMediaSource = { filePath: finalPath };
   }
 
   const idx = memSubmissions.findIndex(s => s.id === meta.id);
@@ -524,7 +626,7 @@ async function upsertSubmissionAsync(sub, mediaBuffer = null, mimeType = null) {
     memSubmissions.push(meta);
   }
   writeJsonSafe(SUBMISSIONS_FILE, memSubmissions);
-  return upsertSubmissionToMongo(meta, mediaBuffer, mimeType);
+  return upsertSubmissionToMongo(meta, mongoMediaSource, mimeType);
 }
 
 function upsertSubmission(sub, mediaBuffer = null, mimeType = null) {
@@ -558,6 +660,7 @@ module.exports = {
   getSubmissions,
   upsertSubmission,
   upsertSubmissionAsync,
+  createTempUploadPath,
   getSubmissionMediaFile,
   clearSubmissionMedia,
   deleteSubmission

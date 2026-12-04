@@ -490,29 +490,36 @@ function handleClientMessage(client, msg) {
   }
 }
 
-async function processAndSaveSubmission({ studentName, avatar, day, xp, mediaBuffer, mimeType, mediaData, mediaType, comment }, res) {
+async function processAndSaveSubmission({ studentName, avatar, day, xp, tmpMediaPath, mediaBuffer, mimeType, mediaData, mediaType, comment }, res) {
   const cleanName = (studentName || '').trim().substring(0, 30);
   const dayNum = parseInt(day, 10);
   const xpNum = parseInt(xp, 10) || 50;
   const cleanAvatar = avatar || '⭐';
   const cleanComment = (comment || '').trim().substring(0, 500);
 
-  let buf = Buffer.isBuffer(mediaBuffer) && mediaBuffer.length > 0 ? mediaBuffer : null;
+  const cleanupTmp = () => {
+    if (tmpMediaPath) {
+      fs.promises.unlink(tmpMediaPath).catch(() => {});
+    }
+  };
+
+  let mediaSource = tmpMediaPath ? { tmpPath: tmpMediaPath } : (Buffer.isBuffer(mediaBuffer) && mediaBuffer.length > 0 ? mediaBuffer : null);
   let resolvedMime = (mimeType || '').split(';')[0].trim().toLowerCase();
 
-  if (!buf && typeof mediaData === 'string') {
+  if (!mediaSource && typeof mediaData === 'string') {
     const isDataMedia = mediaData.startsWith('data:image/') || mediaData.startsWith('data:video/');
     const commaIdx = isDataMedia ? mediaData.indexOf(',') : -1;
     if (commaIdx !== -1) {
       resolvedMime = mediaData.slice(5, commaIdx).split(';')[0].trim().toLowerCase();
-      buf = Buffer.from(mediaData.slice(commaIdx + 1), 'base64');
+      mediaSource = Buffer.from(mediaData.slice(commaIdx + 1), 'base64');
     }
   }
 
   const resolvedType = mediaType || (resolvedMime.startsWith('video/') ? 'video' : 'image');
   if (!resolvedMime) resolvedMime = resolvedType === 'video' ? 'video/mp4' : 'image/jpeg';
 
-  if (!cleanName || !dayNum || dayNum < 1 || dayNum > 31 || !buf || buf.length === 0) {
+  if (!cleanName || !dayNum || dayNum < 1 || dayNum > 31 || !mediaSource) {
+    cleanupTmp();
     res.writeHead(400, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({ success: false, error: 'Потрібне імʼя, день та файл звіту (фото або відео)' }));
     return;
@@ -521,6 +528,7 @@ async function processAndSaveSubmission({ studentName, avatar, day, xp, mediaBuf
   // Anti-cheat real-time verification (Kyiv time zone)
   const kyiv = getKyivRealTime();
   if (kyiv.activeAdventDay < dayNum) {
+    cleanupTmp();
     res.writeHead(403, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({
       success: false,
@@ -535,12 +543,14 @@ async function processAndSaveSubmission({ studentName, avatar, day, xp, mediaBuf
   );
 
   if (existingIdx !== -1 && subs[existingIdx].status === 'approved') {
+    cleanupTmp();
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({ success: true, submission: subs[existingIdx], alreadyApproved: true }));
     return;
   }
 
   if (kyiv.activeAdventDay > dayNum) {
+    cleanupTmp();
     res.writeHead(403, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({
       success: false,
@@ -566,7 +576,7 @@ async function processAndSaveSubmission({ studentName, avatar, day, xp, mediaBuf
     rejectReason: ''
   };
 
-  await db.upsertSubmissionAsync(submission, buf, resolvedMime);
+  await db.upsertSubmissionAsync(submission, mediaSource, resolvedMime);
 
   // Notify connected clients (e.g. open Admin panel)
   broadcast({
@@ -677,54 +687,73 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  // REST API: Binary raw upload for large mobile videos & photos (avoids browser base64 OOM)
+  // REST API: Stream binary raw upload directly to disk (near-zero RAM overhead)
   if (pathname === '/api/submissions/raw' && req.method === 'POST') {
-    const chunks = [];
+    const tmpPath = db.createTempUploadPath();
+    const ws = fs.createWriteStream(tmpPath);
     let totalBytes = 0;
-    let tooLarge = false;
+    let aborted = false;
+
+    const abortUpload = () => {
+      if (aborted) return;
+      aborted = true;
+      ws.destroy();
+      fs.promises.unlink(tmpPath).catch(() => {});
+    };
 
     req.on('data', chunk => {
+      if (aborted) return;
       totalBytes += chunk.length;
       if (totalBytes > 28 * 1024 * 1024) {
-        tooLarge = true;
+        abortUpload();
         res.writeHead(413, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ success: false, error: 'Файл занадто великий (максимум 25 МБ)' }));
         req.destroy();
         return;
       }
-      chunks.push(chunk);
+      if (!ws.write(chunk)) {
+        req.pause();
+        ws.once('drain', () => {
+          if (!aborted) req.resume();
+        });
+      }
     });
 
-    req.on('end', async () => {
-      if (tooLarge) return;
-      try {
-        const decodeHeader = (name) => {
-          const val = req.headers[name] || '';
-          try { return decodeURIComponent(String(val)); } catch { return String(val); }
-        };
-        const studentName = decodeHeader('x-student-name');
-        const avatar = decodeHeader('x-avatar') || '⭐';
-        const day = req.headers['x-day'];
-        const xp = req.headers['x-xp'];
-        const comment = decodeHeader('x-comment');
-        const mediaType = (req.headers['x-media-type'] || 'video').toLowerCase() === 'image' ? 'image' : 'video';
-        let mimeType = (decodeHeader('x-mime-type') || req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
-        if (!mimeType.startsWith('image/') && !mimeType.startsWith('video/')) {
-          mimeType = mediaType === 'image' ? 'image/jpeg' : 'video/mp4';
+    req.on('aborted', abortUpload);
+    req.on('error', abortUpload);
+
+    req.on('end', () => {
+      if (aborted) return;
+      ws.end(async () => {
+        try {
+          const decodeHeader = (name) => {
+            const val = req.headers[name] || '';
+            try { return decodeURIComponent(String(val)); } catch { return String(val); }
+          };
+          const studentName = decodeHeader('x-student-name');
+          const avatar = decodeHeader('x-avatar') || '⭐';
+          const day = req.headers['x-day'];
+          const xp = req.headers['x-xp'];
+          const comment = decodeHeader('x-comment');
+          const mediaType = (req.headers['x-media-type'] || 'video').toLowerCase() === 'image' ? 'image' : 'video';
+          let mimeType = (decodeHeader('x-mime-type') || req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
+          if (!mimeType.startsWith('image/') && !mimeType.startsWith('video/')) {
+            mimeType = mediaType === 'image' ? 'image/jpeg' : 'video/mp4';
+          }
+          if (totalBytes === 0) {
+            fs.promises.unlink(tmpPath).catch(() => {});
+            res.writeHead(400, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ success: false, error: 'Порожній файл' }));
+            return;
+          }
+          await processAndSaveSubmission({ studentName, avatar, day, xp, tmpMediaPath: tmpPath, mimeType, mediaType, comment }, res);
+        } catch (err) {
+          fs.promises.unlink(tmpPath).catch(() => {});
+          console.error('Raw submission upload error:', err);
+          res.writeHead(500, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ success: false, error: 'Помилка обробки файлу на сервері' }));
         }
-        const buf = Buffer.concat(chunks);
-        chunks.length = 0;
-        if (buf.length === 0) {
-          res.writeHead(400, { 'Content-Type': 'application/json' });
-          res.end(JSON.stringify({ success: false, error: 'Порожній файл' }));
-          return;
-        }
-        await processAndSaveSubmission({ studentName, avatar, day, xp, mediaBuffer: buf, mimeType, mediaType, comment }, res);
-      } catch (err) {
-        console.error('Raw submission upload error:', err);
-        res.writeHead(500, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ success: false, error: 'Помилка обробки файлу на сервері' }));
-      }
+      });
     });
     return;
   }
@@ -1258,15 +1287,16 @@ const server = http.createServer((req, res) => {
       filePath = path.join(PUBLIC_DIR, 'index.html');
     }
 
-    const ext = path.extname(filePath).toLowerCase();
-    const contentType = MIME_TYPES[ext] || 'application/octet-stream';
-
-    fs.readFile(filePath, (readErr, content) => {
-      if (readErr) {
-        res.writeHead(500);
-        res.end('Server Error');
+    fs.stat(filePath, (statErr, finalStats) => {
+      if (statErr || !finalStats.isFile()) {
+        res.writeHead(404);
+        res.end('Not Found');
         return;
       }
+
+      const ext = path.extname(filePath).toLowerCase();
+      const contentType = MIME_TYPES[ext] || 'application/octet-stream';
+
       let cacheHeaders = {};
       if (ext === '.html' || ext === '.json') {
         cacheHeaders = {
@@ -1284,20 +1314,51 @@ const server = http.createServer((req, res) => {
 
       const compressible = ext === '.html' || ext === '.js' || ext === '.css' || ext === '.json' || ext === '.svg';
       const acceptEnc = (req.headers['accept-encoding'] || '').toLowerCase();
-      if (compressible && acceptEnc.includes('gzip') && content.length > 512) {
-        const gz = zlib.gzipSync(content);
-        res.writeHead(200, {
-          'Content-Type': contentType,
-          'Content-Encoding': 'gzip',
-          'Vary': 'Accept-Encoding',
-          ...cacheHeaders
+      if (compressible && acceptEnc.includes('gzip') && finalStats.size > 512 && finalStats.size < 512 * 1024) {
+        if (!server._gzipCache) server._gzipCache = new Map();
+        const cacheKey = `${filePath}:${finalStats.mtimeMs}`;
+        const cached = server._gzipCache.get(cacheKey);
+        if (cached) {
+          res.writeHead(200, {
+            'Content-Type': contentType,
+            'Content-Encoding': 'gzip',
+            'Vary': 'Accept-Encoding',
+            'Content-Length': cached.length,
+            ...cacheHeaders
+          });
+          res.end(cached);
+          return;
+        }
+        fs.readFile(filePath, (readErr, content) => {
+          if (readErr) {
+            res.writeHead(500);
+            res.end('Server Error');
+            return;
+          }
+          const gz = zlib.gzipSync(content);
+          if (server._gzipCache.size >= 20) {
+            const firstKey = server._gzipCache.keys().next().value;
+            server._gzipCache.delete(firstKey);
+          }
+          server._gzipCache.set(cacheKey, gz);
+          res.writeHead(200, {
+            'Content-Type': contentType,
+            'Content-Encoding': 'gzip',
+            'Vary': 'Accept-Encoding',
+            'Content-Length': gz.length,
+            ...cacheHeaders
+          });
+          res.end(gz);
         });
-        res.end(gz);
         return;
       }
 
-      res.writeHead(200, { 'Content-Type': contentType, ...cacheHeaders });
-      res.end(content);
+      res.writeHead(200, {
+        'Content-Type': contentType,
+        'Content-Length': finalStats.size,
+        ...cacheHeaders
+      });
+      fs.createReadStream(filePath).pipe(res);
     });
   });
 });

@@ -62,14 +62,14 @@ class AdventScene3D {
     this.defaultLookAt = new THREE.Vector3(0, 2, 0);
     this.camera.position.copy(this.defaultCamPos);
 
-    // 3. Renderer (mobile-friendly pixelRatio + WebGL context loss resilience)
+    // 3. Renderer (memory-lean pixelRatio + shadow map + WebGL context loss resilience)
     const isMobileDevice = window.innerWidth <= 768 || /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
-    this._shadowMapSize = isMobileDevice ? 1024 : 2048;
+    this._shadowMapSize = isMobileDevice ? 512 : 1024;
     this._contextLost = false;
 
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+    this.renderer = new THREE.WebGLRenderer({ antialias: !isMobileDevice, powerPreference: "high-performance" });
     this.renderer.setSize(width, height);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, isMobileDevice ? 1.5 : 2));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, isMobileDevice ? 1.25 : 1.5));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.outputEncoding = THREE.sRGBEncoding;
@@ -133,7 +133,7 @@ class AdventScene3D {
     this.dirLight = new THREE.DirectionalLight(0xe0eeff, 1.1);
     this.dirLight.position.set(45, 75, 40);
     this.dirLight.castShadow = true;
-    const smSize = this._shadowMapSize || 2048;
+    const smSize = this._shadowMapSize || 1024;
     this.dirLight.shadow.mapSize.width = smSize;
     this.dirLight.shadow.mapSize.height = smSize;
     this.dirLight.shadow.camera.near = 5;
@@ -152,9 +152,9 @@ class AdventScene3D {
   }
 
   createSkyAndStars() {
-    // 1800 Twinkling Stars
+    // 900 Twinkling Stars (lean buffer)
     const starGeo = new THREE.BufferGeometry();
-    const starCount = 1800;
+    const starCount = 900;
     const starPositions = new Float32Array(starCount * 3);
 
     for (let i = 0; i < starCount * 3; i += 3) {
@@ -190,15 +190,16 @@ class AdventScene3D {
     this.terrain = terrain;
     this.scene.add(terrain);
 
-    // Decorative snow drifts & hills around expanded edges
+    // Decorative snow drifts & hills around expanded edges (shared geometry)
     const hillMat = new THREE.MeshStandardMaterial({ color: 0xe8f0fa, roughness: 0.95 });
+    const sharedHillGeo = new THREE.SphereGeometry(1, 12, 10);
     for (let i = 0; i < 56; i++) {
       const angle = (i / 56) * Math.PI * 2;
       const radius = 232 + (Math.random() * 26);
-      const hillGeo = new THREE.SphereGeometry(9 + Math.random() * 7, 16, 12);
-      const hill = new THREE.Mesh(hillGeo, hillMat);
+      const rScale = 9 + Math.random() * 7;
+      const hill = new THREE.Mesh(sharedHillGeo, hillMat);
       hill.position.set(Math.cos(angle) * radius, 1.1, Math.sin(angle) * radius);
-      hill.scale.set(1.9, 0.65, 1.9);
+      hill.scale.set(1.9 * rScale, 0.65 * rScale, 1.9 * rScale);
       hill.receiveShadow = true;
       this.scene.add(hill);
     }
@@ -221,15 +222,17 @@ class AdventScene3D {
     lake.receiveShadow = true;
     this.scene.add(lake);
 
-    // Rim of snow mounds around lake
+    // Rim of snow mounds around lake (shared geometry)
     const rimMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 });
+    const sharedLumpGeo = new THREE.SphereGeometry(1, 8, 8);
     for (let i = 0; i < 22; i++) {
       const angle = (i / 22) * Math.PI * 2;
       const x = -26 + Math.cos(angle) * 10.6;
       const z = 16 + Math.sin(angle) * 10.6;
-      const lump = new THREE.Mesh(new THREE.SphereGeometry(0.8 + Math.random() * 0.4, 8, 8), rimMat);
+      const r = 0.8 + Math.random() * 0.4;
+      const lump = new THREE.Mesh(sharedLumpGeo, rimMat);
       lump.position.set(x, 0.2, z);
-      lump.scale.set(1.2, 0.4, 1.2);
+      lump.scale.set(1.2 * r, 0.4 * r, 1.2 * r);
       this.scene.add(lump);
     }
 
@@ -621,31 +624,62 @@ class AdventScene3D {
       treePositions.push({ x: tx, z: tz, s: 1.6 + (i % 3) * 0.25 });
     }
 
+    const sharedTrunkGeo = new THREE.CylinderGeometry(0.3, 0.4, 2, 7);
+    const sharedTiers = [2.5, 4.2, 5.7].map((y, i) => {
+      const radius = 2.4 - i * 0.6;
+      const height = 2.2 - i * 0.4;
+      return {
+        y,
+        snowY: y + height * 0.28,
+        coneGeo: new THREE.ConeGeometry(radius, height, 7),
+        snowGeo: new THREE.ConeGeometry(radius * 0.8, height * 0.35, 7)
+      };
+    });
+
     treePositions.forEach(p => {
       const g = new THREE.Group();
-      // Trunk
-      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.3 * p.s, 0.4 * p.s, 2 * p.s, 8), trunkMat);
-      trunk.position.y = 1 * p.s;
+      const trunk = new THREE.Mesh(sharedTrunkGeo, trunkMat);
+      trunk.position.y = 1;
       g.add(trunk);
 
-      // Cones with winter snow caps
-      [2.5, 4.2, 5.7].forEach((y, i) => {
-        const radius = (2.4 - i * 0.6) * p.s;
-        const height = (2.2 - i * 0.4) * p.s;
-        const cone = new THREE.Mesh(new THREE.ConeGeometry(radius, height, 8), treeMat);
-        cone.position.y = y * p.s;
+      sharedTiers.forEach(t => {
+        const cone = new THREE.Mesh(t.coneGeo, treeMat);
+        cone.position.y = t.y;
         cone.castShadow = true;
         g.add(cone);
 
-        // Snow on cone
-        const snow = new THREE.Mesh(new THREE.ConeGeometry(radius * 0.8, height * 0.35, 8), snowMat);
-        snow.position.y = (y + height * 0.28) * p.s;
+        const snow = new THREE.Mesh(t.snowGeo, snowMat);
+        snow.position.y = t.snowY;
         g.add(snow);
       });
 
+      g.scale.setScalar(p.s);
       g.position.set(p.x, 0, p.z);
       this.scene.add(g);
     });
+  }
+
+  _getParkBulb(col, phase, radius = 0.14) {
+    if (!this._sharedBulbGeo) this._sharedBulbGeo = new THREE.SphereGeometry(0.14, 6, 6);
+    if (!this._bulbMatBuckets) this._bulbMatBuckets = new Map();
+    const bucket = Math.abs(Math.round(phase * 2)) % 6;
+    const key = `${col}_${bucket}`;
+    let mat = this._bulbMatBuckets.get(key);
+    if (!mat) {
+      mat = new THREE.MeshStandardMaterial({
+        color: col,
+        emissive: col,
+        emissiveIntensity: 2.0,
+        roughness: 0.2
+      });
+      this._bulbMatBuckets.set(key, mat);
+      this.parkLights.push({ mat, phase: bucket * 0.52 });
+    }
+    const bulb = new THREE.Mesh(this._sharedBulbGeo, mat);
+    if (Math.abs(radius - 0.14) > 0.005) {
+      bulb.scale.setScalar(radius / 0.14);
+    }
+    return bulb;
   }
 
   _addWalkwaySegment(parent, x1, z1, x2, z2, width = 4.2, withLights = true, roadColor = 0x334155) {
@@ -660,38 +694,41 @@ class AdventScene3D {
     segGroup.rotation.y = angle;
     parent.add(segGroup);
 
-    const roadMat = new THREE.MeshStandardMaterial({ color: roadColor, roughness: 0.78, metalness: 0.08 });
-    const curbMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.65 });
+    if (!this._roadMatCache) this._roadMatCache = new Map();
+    let roadMat = this._roadMatCache.get(roadColor);
+    if (!roadMat) {
+      roadMat = new THREE.MeshStandardMaterial({ color: roadColor, roughness: 0.78, metalness: 0.08 });
+      this._roadMatCache.set(roadColor, roadMat);
+    }
+    if (!this._sharedCurbMat) this._sharedCurbMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.65 });
+    if (!this._sharedPostMat) this._sharedPostMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.6 });
+    if (!this._sharedPostGeo) this._sharedPostGeo = new THREE.CylinderGeometry(0.06, 0.08, 0.42, 6);
 
     const road = new THREE.Mesh(new THREE.BoxGeometry(width, 0.08, len), roadMat);
     road.position.y = 0.04;
     road.receiveShadow = true;
     segGroup.add(road);
 
+    const curbGeo = new THREE.BoxGeometry(0.28, 0.12, len);
     [-width / 2 - 0.14, width / 2 + 0.14].forEach(cx => {
-      const curb = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.12, len), curbMat);
+      const curb = new THREE.Mesh(curbGeo, this._sharedCurbMat);
       curb.position.set(cx, 0.06, 0);
       curb.receiveShadow = true;
       segGroup.add(curb);
     });
 
     if (withLights) {
-      const postMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.6 });
       const bulbColors = [0xfde047, 0x38bdf8, 0xf472b6, 0x4ade80];
       const count = Math.max(2, Math.floor(len / 9));
       for (let i = 0; i < count; i++) {
         const lz = -len / 2 + ((i + 0.5) / count) * len;
         [-width / 2 - 0.18, width / 2 + 0.18].forEach((bx, side) => {
-          const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.42, 6), postMat);
+          const post = new THREE.Mesh(this._sharedPostGeo, this._sharedPostMat);
           post.position.set(bx, 0.25, lz);
           const col = bulbColors[(i + side) % bulbColors.length];
-          const bulb = new THREE.Mesh(
-            new THREE.SphereGeometry(0.13, 8, 8),
-            new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 2.0 })
-          );
+          const bulb = this._getParkBulb(col, i * 0.6 + side * 0.4, 0.13);
           bulb.position.set(bx, 0.5, lz);
           segGroup.add(post, bulb);
-          this.parkLights.push({ mesh: bulb, phase: i * 0.6 + side * 0.4 });
         });
       }
     }
@@ -712,12 +749,13 @@ class AdventScene3D {
     });
     const r = span / 2;
     const legH = Math.max(1.2, height - r);
+    const legGeo = new THREE.CylinderGeometry(0.14, 0.18, legH, 8);
     [-r, r].forEach(px => {
-      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, legH, 8), tubeMat);
+      const leg = new THREE.Mesh(legGeo, tubeMat);
       leg.position.set(px, legH / 2, 0);
       archGroup.add(leg);
     });
-    const arc = new THREE.Mesh(new THREE.TorusGeometry(r, 0.14, 10, 26, Math.PI), tubeMat);
+    const arc = new THREE.Mesh(new THREE.TorusGeometry(r, 0.14, 8, 22, Math.PI), tubeMat);
     arc.position.y = legH;
     archGroup.add(arc);
 
@@ -725,13 +763,9 @@ class AdventScene3D {
     for (let i = 0; i <= 10; i++) {
       const a = (i / 10) * Math.PI;
       const col = bulbCols[i % bulbCols.length];
-      const b = new THREE.Mesh(
-        new THREE.SphereGeometry(0.16, 8, 8),
-        new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 2.3 })
-      );
+      const b = this._getParkBulb(col, i * 0.4, 0.16);
       b.position.set(Math.cos(a) * r, legH + Math.sin(a) * r, 0);
       archGroup.add(b);
-      this.parkLights.push({ mesh: b, phase: i * 0.4 });
     }
   }
 
@@ -1302,28 +1336,33 @@ class AdventScene3D {
   }
 
   createStreetLamp() {
+    if (!this._lampAssets) {
+      this._lampAssets = {
+        poleMat: new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.6, roughness: 0.4 }),
+        glowMat: new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xfbbf24, emissiveIntensity: 1.8 }),
+        baseGeo: new THREE.CylinderGeometry(0.22, 0.3, 0.4, 8),
+        poleGeo: new THREE.CylinderGeometry(0.08, 0.1, 3.8, 8),
+        globeGeo: new THREE.SphereGeometry(0.28, 8, 8),
+        capGeo: new THREE.ConeGeometry(0.36, 0.25, 8)
+      };
+    }
+    const a = this._lampAssets;
     const lamp = new THREE.Group();
-    const poleMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.6, roughness: 0.4 });
-    const glowMat = new THREE.MeshStandardMaterial({
-      color: 0xfef08a,
-      emissive: 0xfbbf24,
-      emissiveIntensity: 1.8
-    });
 
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 0.4, 8), poleMat);
+    const base = new THREE.Mesh(a.baseGeo, a.poleMat);
     base.position.y = 0.2;
     lamp.add(base);
 
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 3.8, 8), poleMat);
+    const pole = new THREE.Mesh(a.poleGeo, a.poleMat);
     pole.position.y = 2.1;
     pole.castShadow = true;
     lamp.add(pole);
 
-    const globe = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 10), glowMat);
+    const globe = new THREE.Mesh(a.globeGeo, a.glowMat);
     globe.position.y = 4.15;
     lamp.add(globe);
 
-    const cap = new THREE.Mesh(new THREE.ConeGeometry(0.36, 0.25, 8), poleMat);
+    const cap = new THREE.Mesh(a.capGeo, a.poleMat);
     cap.position.y = 4.42;
     lamp.add(cap);
 
@@ -1355,36 +1394,28 @@ class AdventScene3D {
   }
 
   _addGarlandRing(parent, radius, y, count = 24, palette = [0xff2244, 0xffdd00, 0x00ffcc, 0xff44ff, 0x38bdf8]) {
-    const bulbGeo = new THREE.SphereGeometry(0.16, 8, 8);
     for (let i = 0; i < count; i++) {
       const a = (i / count) * Math.PI * 2;
       const col = palette[i % palette.length];
-      const mat = new THREE.MeshStandardMaterial({
-        color: col,
-        emissive: col,
-        emissiveIntensity: 2.0,
-        roughness: 0.15
-      });
-      const bulb = new THREE.Mesh(bulbGeo, mat);
+      const bulb = this._getParkBulb(col, i * 0.45, 0.16);
       bulb.position.set(Math.cos(a) * radius, y, Math.sin(a) * radius);
       parent.add(bulb);
-      this.parkLights.push({ mesh: bulb, phase: i * 0.45 });
     }
   }
 
   _addFestoonBetween(parent, p1, p2, sag = 1.1, count = 8) {
     const pts = [];
     const palette = [0xfef08a, 0xef4444, 0x38bdf8, 0x4ade80, 0xf472b6];
-    const bulbGeo = new THREE.SphereGeometry(0.15, 7, 7);
-    for (let i = 0; i <= 16; i++) {
-      const t = i / 16;
+    if (!this._festoonWireMat) this._festoonWireMat = new THREE.MeshBasicMaterial({ color: 0x1e293b });
+    for (let i = 0; i <= 12; i++) {
+      const t = i / 12;
       const v = new THREE.Vector3().lerpVectors(p1, p2, t);
       v.y -= Math.sin(t * Math.PI) * sag;
       pts.push(v);
     }
     const wire = new THREE.Mesh(
-      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 16, 0.035, 5, false),
-      new THREE.MeshBasicMaterial({ color: 0x1e293b })
+      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 12, 0.035, 4, false),
+      this._festoonWireMat
     );
     parent.add(wire);
 
@@ -1393,13 +1424,9 @@ class AdventScene3D {
       const pos = new THREE.Vector3().lerpVectors(p1, p2, t);
       pos.y -= Math.sin(t * Math.PI) * sag + 0.1;
       const col = palette[j % palette.length];
-      const b = new THREE.Mesh(
-        bulbGeo,
-        new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 2.1 })
-      );
+      const b = this._getParkBulb(col, j * 0.65, 0.15);
       b.position.copy(pos);
       parent.add(b);
-      this.parkLights.push({ mesh: b, phase: j * 0.65 });
     }
   }
 
@@ -2703,26 +2730,21 @@ class AdventScene3D {
   }
 
   createSnowParticles() {
-    const snowCount = 3500;
+    const snowCount = 1400;
     const snowGeo = new THREE.BufferGeometry();
     const positions = new Float32Array(snowCount * 3);
-    const velocities = [];
+    const fallSpeeds = new Float32Array(snowCount);
 
     for (let i = 0; i < snowCount; i++) {
       const pt = this._randomTownSnowXZ();
       positions[i * 3] = pt.x;
       positions[i * 3 + 1] = Math.random() * 65;
       positions[i * 3 + 2] = pt.z;
-
-      velocities.push({
-        y: 0.08 + Math.random() * 0.12,
-        x: (Math.random() - 0.5) * 0.04,
-        z: (Math.random() - 0.5) * 0.04
-      });
+      fallSpeeds[i] = 0.08 + Math.random() * 0.12;
     }
 
     snowGeo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
-    this.snowVelocities = velocities;
+    this.snowVelocities = fallSpeeds;
 
     const snowMat = new THREE.PointsMaterial({
       color: 0xffffff,
@@ -3393,10 +3415,8 @@ class AdventScene3D {
     if (this.snowParticles) {
       const positions = this.snowParticles.geometry.attributes.position.array;
       for (let i = 0; i < this.snowVelocities.length; i++) {
-        const vel = this.snowVelocities[i];
         const idx = i * 3;
-
-        positions[idx + 1] -= vel.y;
+        positions[idx + 1] -= this.snowVelocities[i];
         positions[idx] += Math.sin(elapsedTime * 0.8 + i) * 0.02;
         positions[idx + 2] += Math.cos(elapsedTime * 0.8 + i) * 0.02;
 
@@ -3422,8 +3442,11 @@ class AdventScene3D {
     if (this.parkLights && this.parkLights.length > 0) {
       for (let i = 0; i < this.parkLights.length; i++) {
         const pl = this.parkLights[i];
-        const wave = 0.5 + 0.5 * Math.sin(elapsedTime * 5.2 - pl.phase);
-        pl.mesh.material.emissiveIntensity = 0.75 + wave * 2.55;
+        const mat = pl.mat || (pl.mesh && pl.mesh.material);
+        if (mat) {
+          const wave = 0.5 + 0.5 * Math.sin(elapsedTime * 5.2 - pl.phase);
+          mat.emissiveIntensity = 0.75 + wave * 2.55;
+        }
       }
     }
 

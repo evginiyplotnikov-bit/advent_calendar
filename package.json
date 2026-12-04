@@ -4,7 +4,7 @@
   "description": "3D Новорічний Адвент-Календар 2026 для 6-Л класу «Майбутні зірочки»",
   "main": "server.js",
   "scripts": {
-    "start": "node --max-old-space-size=384 server.js"
+    "start": "node --max-old-space-size=320 server.js"
   },
   "dependencies": {
     "express": "^4.19.2",
