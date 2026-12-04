@@ -1232,16 +1232,6 @@ class AdventApp {
       });
     });
 
-    // Auto-start festive New Year background music on first user interaction
-    const autoStartMusicOnce = () => {
-      if (window.holidayAudio && window.holidayAudio.tryAutoStartMusic()) {
-        const musicBtn = document.getElementById("btn-music");
-        if (musicBtn) musicBtn.innerHTML = "<span>🎵 Мелодія: Грає</span>";
-      }
-      document.removeEventListener("pointerdown", autoStartMusicOnce);
-    };
-    document.addEventListener("pointerdown", autoStartMusicOnce, { once: true });
-
     // Save Student Login
     const saveLoginBtn = document.getElementById("btn-save-login");
     const nameInput = document.getElementById("student-name-input");
@@ -1258,10 +1248,6 @@ class AdventApp {
         outfit: selectedOutfit,
         pants: selectedPants
       });
-      if (window.holidayAudio && window.holidayAudio.tryAutoStartMusic()) {
-        const musicBtn = document.getElementById("btn-music");
-        if (musicBtn) musicBtn.innerHTML = "<span>🎵 Мелодія: Грає</span>";
-      }
     };
     if (saveLoginBtn) {
       saveLoginBtn.addEventListener("click", submitLogin);
@@ -1508,18 +1494,6 @@ class AdventApp {
           const enabled = window.holidayAudio.toggleSound();
           soundBtn.innerHTML = enabled ? "<span>🔊 Звук: Увімк</span>" : "<span>🔇 Звук: Вимк</span>";
           this.showToast(enabled ? "🔊 Звуки увімкнено" : "🔇 Звуки вимкнено");
-        }
-      });
-    }
-
-    // Music toggle
-    const musicBtn = document.getElementById("btn-music");
-    if (musicBtn) {
-      musicBtn.addEventListener("click", () => {
-        if (window.holidayAudio) {
-          const playing = window.holidayAudio.toggleMusic();
-          musicBtn.innerHTML = playing ? "<span>🎵 Мелодія: Грає</span>" : "<span>🎵 Музика: Пауза</span>";
-          this.showToast(playing ? "🎵 Грає Jingle Bells!" : "⏸️ Музику зупинено");
         }
       });
     }

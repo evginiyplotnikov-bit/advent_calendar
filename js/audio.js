@@ -1,6 +1,6 @@
 /**
  * Holiday Audio Engine — 6-Л «Майбутні зірочки» Advent Calendar 2026
- * Plays uploaded background MP3 (audio/bg-music.mp3) + Web Audio API SFX.
+ * Web Audio API festive SFX (no heavy MP3 background download).
  */
 
 class HolidayAudio {
@@ -11,26 +11,9 @@ class HolidayAudio {
 
     this.soundEnabled = true;
     this.musicPlaying = false;
-    this.bgAudio = null;
 
     const savedSound = localStorage.getItem('advent_sound_enabled');
     if (savedSound !== null) this.soundEnabled = savedSound === 'true';
-
-    const savedMusic = localStorage.getItem('advent_music_enabled');
-    this.musicAutoStart = savedMusic === null ? true : savedMusic === 'true';
-
-    this._initBgAudio();
-  }
-
-  _initBgAudio() {
-    try {
-      this.bgAudio = new Audio('audio/bg-music.mp3');
-      this.bgAudio.loop = true;
-      this.bgAudio.volume = 0.35;
-      this.bgAudio.preload = 'auto';
-    } catch (e) {
-      this.bgAudio = null;
-    }
   }
 
   // ─── Context & Routing (SFX) ────────────────────────────────────────────────
@@ -150,58 +133,14 @@ class HolidayAudio {
   toggleSound() {
     this.soundEnabled = !this.soundEnabled;
     localStorage.setItem('advent_sound_enabled', this.soundEnabled);
-    if (!this.soundEnabled && this.musicPlaying) {
-      this.stopMusic();
-    }
     return this.soundEnabled;
   }
 
-  toggleMusic() {
-    if (this.musicPlaying) {
-      this.stopMusic();
-      this.musicAutoStart = false;
-    } else {
-      this.startMusic();
-      this.musicAutoStart = true;
-    }
-    localStorage.setItem('advent_music_enabled', this.musicPlaying.toString());
-    return this.musicPlaying;
-  }
-
-  startMusic() {
-    if (!this.bgAudio) this._initBgAudio();
-    if (!this.bgAudio) return false;
-
-    this.musicPlaying = true;
-    const playPromise = this.bgAudio.play();
-    if (playPromise !== undefined) {
-      playPromise.catch(() => {
-        // Autoplay blocked by browser until user interacts
-        this.musicPlaying = false;
-        const musicBtn = document.getElementById('btn-music');
-        if (musicBtn) musicBtn.innerHTML = '<span>🎵 Музика: Пауза</span>';
-      });
-    }
-    return true;
-  }
-
-  stopMusic() {
-    this.musicPlaying = false;
-    if (this.bgAudio) {
-      this.bgAudio.pause();
-    }
-  }
-
-  tryAutoStartMusic() {
-    if (this.musicAutoStart && this.soundEnabled && !this.musicPlaying) {
-      return this.startMusic();
-    }
-    return this.musicPlaying;
-  }
-
-  autoStartIfNeeded() {
-    return this.tryAutoStartMusic();
-  }
+  toggleMusic() { return false; }
+  startMusic() { return false; }
+  stopMusic() { this.musicPlaying = false; }
+  tryAutoStartMusic() { return false; }
+  autoStartIfNeeded() { return false; }
 }
 
 window.holidayAudio = new HolidayAudio();

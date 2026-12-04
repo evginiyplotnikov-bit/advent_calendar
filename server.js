@@ -1267,14 +1267,36 @@ const server = http.createServer((req, res) => {
         res.end('Server Error');
         return;
       }
-      const noCacheHeaders = (ext === '.html' || ext === '.js' || ext === '.css' || ext === '.json')
-        ? {
-            'Cache-Control': 'no-store, no-cache, must-revalidate',
-            'Pragma': 'no-cache',
-            'Expires': '0'
-          }
-        : {};
-      res.writeHead(200, { 'Content-Type': contentType, ...noCacheHeaders });
+      let cacheHeaders = {};
+      if (ext === '.html' || ext === '.json') {
+        cacheHeaders = {
+          'Cache-Control': 'no-store, no-cache, must-revalidate',
+          'Pragma': 'no-cache',
+          'Expires': '0'
+        };
+      } else if ((ext === '.js' || ext === '.css') && urlObj.searchParams.has('v')) {
+        cacheHeaders = { 'Cache-Control': 'public, max-age=86400' };
+      } else if (ext === '.js' || ext === '.css') {
+        cacheHeaders = { 'Cache-Control': 'no-cache' };
+      } else {
+        cacheHeaders = { 'Cache-Control': 'public, max-age=604800' };
+      }
+
+      const compressible = ext === '.html' || ext === '.js' || ext === '.css' || ext === '.json' || ext === '.svg';
+      const acceptEnc = (req.headers['accept-encoding'] || '').toLowerCase();
+      if (compressible && acceptEnc.includes('gzip') && content.length > 512) {
+        const gz = zlib.gzipSync(content);
+        res.writeHead(200, {
+          'Content-Type': contentType,
+          'Content-Encoding': 'gzip',
+          'Vary': 'Accept-Encoding',
+          ...cacheHeaders
+        });
+        res.end(gz);
+        return;
+      }
+
+      res.writeHead(200, { 'Content-Type': contentType, ...cacheHeaders });
       res.end(content);
     });
   });
