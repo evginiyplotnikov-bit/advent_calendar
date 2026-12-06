@@ -427,33 +427,6 @@ function handleClientMessage(client, msg) {
       }
       break;
 
-    case 'player_ride': {
-      if (!client.joined) return;
-      const allowedRides = new Set([
-        'sled', 'sled_turbo', 'tube_slide',
-        'swing', 'swing_boat',
-        'carousel', 'carousel_chain', 'ferris',
-        'teacups', 'sky_drop', 'campfire',
-        'food_pizza', 'food_donuts', 'food_popcorn', 'food_cocoa', 'food_burgers'
-      ]);
-      const allowedActions = new Set([
-        'sit', 'boost', 'trick', 'bell', 'cocoa', 'marshmallow', 'warm', 'leave',
-        'eat_pizza', 'eat_hotdog', 'eat_donut', 'eat_waffle', 'eat_popcorn',
-        'eat_candy', 'eat_cupcake', 'eat_burger', 'eat_fries', 'drink_soda', 'drink_cocoa'
-      ]);
-      const rideId = allowedRides.has(msg.rideId) ? msg.rideId : null;
-      const action = allowedActions.has(msg.action) ? msg.action : 'sit';
-      broadcast({
-        type: 'player_ride',
-        id: client.id,
-        name: client.name,
-        avatar: client.avatar || '⭐',
-        rideId: action === 'leave' ? null : rideId,
-        action
-      });
-      break;
-    }
-
     case 'complete_task':
       client.completedCount = (client.completedCount || 0) + 1;
       broadcast({

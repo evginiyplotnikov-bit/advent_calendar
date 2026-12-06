@@ -51,24 +51,16 @@ class AdventApp {
       this.openDayModal(day);
     });
 
-    // 2. Setup Terrain Click for Moving Avatar, Player Click & Attraction Rides
+    // 2. Setup Terrain Click for Moving Avatar & Player Click Interactions
     this.selectedInteractionTarget = null;
-    this.activeRide = null;
     this.scene3D.onTerrainClick = (x, z) => {
       this.closePlayerActionMenu();
-      if (this.activeRide) {
-        this.leaveAttraction({ skipMove: true });
-      }
       if (this.multiplayer) {
         this.multiplayer.sendMove(x, z);
       }
     };
     this.scene3D.onPlayerClick = (hitPlayer, clientX, clientY) => {
       this.openPlayerActionMenu(hitPlayer, clientX, clientY);
-    };
-    this.scene3D.onAttractionClick = (att) => {
-      this.closePlayerActionMenu();
-      this.enterAttraction(att);
     };
 
     // 3. Build 2D Grid
@@ -482,10 +474,6 @@ class AdventApp {
 
       this.multiplayer.onPlayerInteract = (msg) => {
         this.handlePlayerInteractEvent(msg);
-      };
-
-      this.multiplayer.onPlayerRide = (msg) => {
-        this.handlePlayerRideEvent(msg);
       };
 
       this.multiplayer.onProfileAwarded = (msg) => {
@@ -1609,17 +1597,6 @@ class AdventApp {
       });
     }
 
-    // Jump to Amusement Park
-    const parkBtn = document.getElementById("btn-fly-park");
-    if (parkBtn) {
-      parkBtn.addEventListener("click", () => {
-        if (this.currentView === "2d") this.toggleView("3d");
-        this.scene3D.flyToPark(() => {
-          this.showToast("🎢 Ласкаво просимо до Парку Розваг! Натискай на санки, гойдалки, карусель або багаття!");
-        });
-      });
-    }
-
     // Jump to Today
     const todayBtn = document.getElementById("btn-fly-today");
     if (todayBtn) {
@@ -1921,246 +1898,6 @@ class AdventApp {
         cheer: `🎆 ${msg.fromName} запускає святковий салют!`
       };
       this.showToast(texts[act] || `✨ ${msg.fromName} взаємодіє з тобою!`);
-    }
-  }
-
-  enterAttraction(attractionOrId) {
-    if (!this.scene3D || !this.multiplayer) return;
-    const att = typeof attractionOrId === "string"
-      ? (this.scene3D.attractions || []).find(a => a.id === attractionOrId)
-      : attractionOrId;
-    if (!att) return;
-
-    this.activeRide = att;
-    this.multiplayer.setMeshRideState(this.multiplayer.localPlayerMesh, att.id, "sit");
-    this.multiplayer.sendRide(att.id, "sit");
-    if (window.holidayAudio) window.holidayAudio.playPop();
-
-    const hud = document.getElementById("ride-hud");
-    const titleEl = document.getElementById("ride-hud-title");
-    const btnsEl = document.getElementById("ride-hud-buttons");
-    if (titleEl) titleEl.textContent = att.name;
-
-    const slideActions = [
-      { action: "boost", label: "🛷 З'їхати з гірки!" },
-      { action: "bell", label: "🔔 Дзвіночки!" },
-      { action: "trick", label: "🙌 Руки вгору!" }
-    ];
-    const swingActions = [
-      { action: "boost", label: "🚀 Розгойдатися сильніше!" },
-      { action: "trick", label: "✨ Зробити трюк!" }
-    ];
-    const carouselActions = [
-      { action: "boost", label: "⚡ Крутити швидше!" },
-      { action: "trick", label: "🎆 Салют з атракціону!" }
-    ];
-    const configs = {
-      sled: slideActions,
-      sled_turbo: slideActions,
-      tube_slide: slideActions,
-      swing: swingActions,
-      swing_boat: swingActions,
-      carousel: carouselActions,
-      carousel_chain: carouselActions,
-      ferris: carouselActions,
-      teacups: carouselActions,
-      sky_drop: [
-        { action: "boost", label: "🚀 Турбо-стрибок!" },
-        { action: "trick", label: "🎆 Салют з висоти!" }
-      ],
-      campfire: [
-        { action: "warm", label: "🔥 Гріти руки" },
-        { action: "cocoa", label: "☕ Пити какао" },
-        { action: "marshmallow", label: "🍡 Смажити маршмелоу" }
-      ],
-      food_pizza: [
-        { action: "eat_pizza", label: "🍕 З'їсти піцу" },
-        { action: "eat_hotdog", label: "🌭 З'їсти хот-дог" },
-        { action: "drink_soda", label: "🥤 Попити лимонад" }
-      ],
-      food_donuts: [
-        { action: "eat_donut", label: "🍩 З'їсти пончик" },
-        { action: "eat_waffle", label: "🧇 З'їсти вафлю" },
-        { action: "drink_cocoa", label: "☕ Теплий чай" }
-      ],
-      food_popcorn: [
-        { action: "eat_popcorn", label: "🍿 Хрумкати попкорн" },
-        { action: "eat_candy", label: "🍭 Солодка вата" },
-        { action: "drink_soda", label: "🥤 Газована вода" }
-      ],
-      food_cocoa: [
-        { action: "drink_cocoa", label: "☕ Гарячий шоколад" },
-        { action: "eat_cupcake", label: "🧁 З'їсти капкейк" },
-        { action: "marshmallow", label: "🍡 З маршмелоу" }
-      ],
-      food_burgers: [
-        { action: "eat_burger", label: "🍔 З'їсти бургер" },
-        { action: "eat_fries", label: "🍟 Картопля фрі" },
-        { action: "drink_soda", label: "🥤 Кола" }
-      ]
-    };
-
-    if (btnsEl) {
-      btnsEl.innerHTML = "";
-      (configs[att.id] || []).forEach(cfg => {
-        const b = document.createElement("button");
-        b.className = "ride-act-btn";
-        b.textContent = cfg.label;
-        b.addEventListener("click", () => this.performRideAction(cfg.action));
-        btnsEl.appendChild(b);
-      });
-      const leaveBtn = document.createElement("button");
-      leaveBtn.className = "ride-act-btn leave";
-      leaveBtn.textContent = "🚶 Встати";
-      leaveBtn.addEventListener("click", () => this.leaveAttraction());
-      btnsEl.appendChild(leaveBtn);
-    }
-    if (hud) hud.style.display = "flex";
-
-    // Gently move camera closer if far away
-    if (this.scene3D.controls && att.group) {
-      const wp = new THREE.Vector3();
-      att.group.getWorldPosition(wp);
-      if (this.scene3D.controls.target.distanceTo(wp) > 42) {
-        const isFerris = att.id === "ferris";
-        this.scene3D.flyCameraTo(
-          new THREE.Vector3(wp.x + (isFerris ? 18 : 14), isFerris ? 22 : 14, wp.z + (isFerris ? 34 : 24)),
-          new THREE.Vector3(wp.x, isFerris ? 8 : 3, wp.z),
-          1000
-        );
-      }
-    }
-  }
-
-  _applyRideEffectOnAttraction(att, mesh, action) {
-    if (!att || !att.state) return;
-    const now = performance.now();
-    const wp = new THREE.Vector3();
-    if (mesh) mesh.getWorldPosition(wp);
-
-    const isSlide = att.id === "sled" || att.id === "sled_turbo" || att.id === "tube_slide";
-    const isSwing = att.id === "swing" || att.id === "swing_boat";
-    const isSpin = att.id === "carousel" || att.id === "carousel_chain" || att.id === "ferris" || att.id === "teacups" || att.id === "sky_drop";
-
-    if (isSlide) {
-      if (action === "boost") {
-        att.state.sliding = true;
-        att.state.returning = false;
-        att.state.progress = 0;
-        if (mesh && this.multiplayer) this.multiplayer.triggerEmote(mesh, "cheer", "🛷 ЮХУУУ!");
-      } else if (action === "bell") {
-        att.state.bellUntil = now + 2200;
-        if (mesh && this.multiplayer) {
-          this.multiplayer.triggerEmote(mesh, "wave", "🔔 Дінь-ділінь!");
-          this.multiplayer.spawnSparkBurst(wp, 0xfde047, 16);
-        }
-      } else if (action === "trick") {
-        if (mesh && this.multiplayer) {
-          this.multiplayer.triggerEmote(mesh, "cheer", "🙌 Супер!");
-          this.multiplayer.spawnSparkBurst(wp, 0x38bdf8, 16);
-        }
-      }
-    } else if (isSwing) {
-      if (action === "boost") {
-        att.state.boostUntil = now + 4500;
-        if (mesh && this.multiplayer) {
-          this.multiplayer.triggerEmote(mesh, "cheer", "🪽 ВИЩЕ!");
-          this.multiplayer.spawnSparkBurst(wp, 0xfde047, 14);
-        }
-      } else if (action === "trick") {
-        if (mesh && this.multiplayer) {
-          this.multiplayer.triggerEmote(mesh, "cheer", "✨ Трюк!");
-          this.multiplayer.spawnFireworkBurst(wp);
-        }
-      }
-    } else if (isSpin) {
-      if (action === "boost") {
-        att.state.boostUntil = now + 4500;
-        if (mesh && this.multiplayer) {
-          this.multiplayer.triggerEmote(mesh, "cheer", "⚡ Вітерець!");
-        }
-      } else if (action === "trick") {
-        if (mesh && this.multiplayer) {
-          this.multiplayer.triggerEmote(mesh, "cheer", "🎆 Краса!");
-          this.multiplayer.spawnFireworkBurst(wp);
-        }
-      }
-    } else if (att.id === "campfire") {
-      const labels = {
-        warm: "🔥 Теплооо!",
-        cocoa: "☕ Смачне какао!",
-        marshmallow: "🍡 Смакота!"
-      };
-      if (mesh && this.multiplayer) {
-        this.multiplayer.triggerEmote(mesh, "wave", labels[action] || "🔥 Затишно!");
-        this.multiplayer.spawnSparkBurst(wp, 0xfb923c, 12);
-      }
-    } else if (att.id.startsWith("food_")) {
-      const foodLabels = {
-        eat_pizza: "🍕 Ммм, гаряча піца!",
-        eat_hotdog: "🌭 Смачний хот-дог!",
-        eat_donut: "🍩 Солодкий пончик!",
-        eat_waffle: "🧇 Хрустка вафля!",
-        eat_popcorn: "🍿 Смачний попкорн!",
-        eat_candy: "🍭 Солодка вата!",
-        eat_cupcake: "🧁 Ніжний капкейк!",
-        eat_burger: "🍔 Соковитий бургер!",
-        eat_fries: "🍟 Золотава фрі!",
-        drink_soda: "🥤 Освіжає!",
-        drink_cocoa: "☕ Теплий шоколад!",
-        marshmallow: "🍡 Ням-ням!"
-      };
-      if (mesh && this.multiplayer) {
-        this.multiplayer.triggerEmote(mesh, "wave", foodLabels[action] || "😋 Смакота!");
-        this.multiplayer.spawnSparkBurst(wp, 0xfde047, 14);
-      }
-    }
-  }
-
-  performRideAction(action) {
-    if (!this.activeRide || !this.multiplayer) return;
-    const att = this.activeRide;
-    const mesh = this.multiplayer.localPlayerMesh;
-    this.multiplayer.setMeshRideState(mesh, att.id, action);
-    this._applyRideEffectOnAttraction(att, mesh, action);
-    this.multiplayer.sendRide(att.id, action);
-    if (window.holidayAudio) {
-      if (action === "boost" || action === "trick") window.holidayAudio.playSuccess();
-      else window.holidayAudio.playPop();
-    }
-  }
-
-  leaveAttraction(opts = {}) {
-    if (!this.activeRide) return;
-    const exitPos = this.activeRide.exitPos;
-    this.activeRide = null;
-    const hud = document.getElementById("ride-hud");
-    if (hud) hud.style.display = "none";
-
-    if (this.multiplayer) {
-      this.multiplayer.setMeshRideState(this.multiplayer.localPlayerMesh, null, "leave");
-      this.multiplayer.sendRide(null, "leave");
-      if (!opts.skipMove && exitPos) {
-        this.multiplayer.sendMove(exitPos.x, exitPos.z);
-      }
-    }
-  }
-
-  handlePlayerRideEvent(msg) {
-    if (!this.multiplayer || !msg || !msg.id) return;
-    if (this.multiplayer.myId && msg.id === this.multiplayer.myId) return;
-    const rp = this.multiplayer.remotePlayers.get(msg.id);
-    if (!rp || !rp.mesh) return;
-
-    if (!msg.rideId || msg.action === "leave") {
-      this.multiplayer.setMeshRideState(rp.mesh, null, "leave");
-      return;
-    }
-
-    this.multiplayer.setMeshRideState(rp.mesh, msg.rideId, msg.action || "sit");
-    const att = (this.scene3D?.attractions || []).find(a => a.id === msg.rideId);
-    if (att && msg.action && msg.action !== "sit") {
-      this._applyRideEffectOnAttraction(att, rp.mesh, msg.action);
     }
   }
 
