@@ -21,6 +21,7 @@ class ClassMultiplayer {
     this.onToast = null;
     this.onPlayerInteract = null;
     this.onProfileAwarded = null;
+    this.onProfileUpdated = null;
     this.onPlayerRide = null;
     this.activeSnowballs = [];
     this.activeSparks = [];
@@ -266,6 +267,12 @@ class ClassMultiplayer {
       case 'profile_awarded':
         if (this.onProfileAwarded) {
           this.onProfileAwarded(msg);
+        }
+        break;
+
+      case 'profile_updated':
+        if (this.onProfileUpdated) {
+          this.onProfileUpdated(msg);
         }
         break;
 

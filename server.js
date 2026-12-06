@@ -640,10 +640,21 @@ const server = http.createServer((req, res) => {
             const existing = profiles[existingKey] || {};
             const existingDays = Array.isArray(existing.completedDays) ? existing.completedDays : [];
             const incomingDays = Array.isArray(data.completedDays) ? data.completedDays : [];
-            const mergedDays = Array.from(new Set([...existingDays, ...incomingDays]))
-              .map(n => parseInt(n, 10))
-              .filter(n => n >= 1 && n <= 31)
-              .sort((a, b) => a - b);
+
+            const serverEditedAt = typeof existing.adminEditedAt === 'string' ? existing.adminEditedAt : '';
+            const clientEditedAt = typeof data.adminEditedAt === 'string' ? data.adminEditedAt : '';
+            const respectAdminEdit = Boolean(serverEditedAt && (!clientEditedAt || clientEditedAt < serverEditedAt));
+
+            const mergedDays = respectAdminEdit
+              ? existingDays.slice().map(n => parseInt(n, 10)).filter(n => n >= 1 && n <= 31).sort((a, b) => a - b)
+              : Array.from(new Set([...existingDays, ...incomingDays]))
+                  .map(n => parseInt(n, 10))
+                  .filter(n => n >= 1 && n <= 31)
+                  .sort((a, b) => a - b);
+
+            const nextXp = respectAdminEdit
+              ? (Number(existing.xp) || 0)
+              : Math.max(Number(existing.xp) || 0, Number(data.xp) || 0);
 
             const updatedProf = {
               name: rawName || existing.name,
@@ -653,7 +664,8 @@ const server = http.createServer((req, res) => {
               outfit: data.outfit || existing.outfit || 'classic',
               pants: data.pants || existing.pants || 'classic',
               completedDays: mergedDays,
-              xp: Math.max(Number(existing.xp) || 0, Number(data.xp) || 0),
+              xp: nextXp,
+              ...(serverEditedAt ? { adminEditedAt: serverEditedAt } : {}),
               updatedAt: new Date().toISOString()
             };
             saveProfileItem(existingKey, updatedProf);
@@ -1201,6 +1213,90 @@ const server = http.createServer((req, res) => {
           'Cache-Control': 'no-store'
         });
         res.end(JSON.stringify({ success: true, profile: prof, dayNewlyAdded, leaderboard }));
+      } catch (err) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: false, error: 'Invalid JSON' }));
+      }
+    });
+    return;
+  }
+
+  // REST API: Admin directly edits any student's exact XP and completedDays array
+  if (pathname === '/api/admin/update-player' && req.method === 'POST') {
+    let body = '';
+    req.on('data', chunk => (body += chunk));
+    req.on('end', async () => {
+      try {
+        const data = JSON.parse(body);
+        const pin = req.headers['x-admin-pin'] || data.pin || '';
+        if (pin !== ADMIN_PIN) {
+          res.writeHead(401, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ success: false, error: 'Невірний ПІН-код адміна' }));
+          return;
+        }
+
+        const studentName = (data.studentName || '').trim().substring(0, 30);
+        if (!studentName) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ success: false, error: 'Не вказано імʼя учня' }));
+          return;
+        }
+
+        const profiles = loadProfiles();
+        const key = Object.keys(profiles).find(k => k.toLowerCase() === studentName.toLowerCase()) || studentName;
+        const prof = profiles[key] || {
+          name: studentName,
+          avatar: '⭐',
+          color: '#3b82f6',
+          hat: 'santa',
+          outfit: 'classic',
+          pants: 'classic',
+          completedDays: [],
+          xp: 0
+        };
+
+        const rawXp = Number(data.xp);
+        if (!isNaN(rawXp)) {
+          prof.xp = Math.max(0, Math.round(rawXp));
+        }
+        if (Array.isArray(data.completedDays)) {
+          prof.completedDays = Array.from(new Set(
+            data.completedDays
+              .map(n => parseInt(n, 10))
+              .filter(n => !isNaN(n) && n >= 1 && n <= 31)
+          )).sort((a, b) => a - b);
+        } else if (!Array.isArray(prof.completedDays)) {
+          prof.completedDays = [];
+        }
+
+        const nowIso = new Date().toISOString();
+        prof.adminEditedAt = nowIso;
+        prof.updatedAt = nowIso;
+        await db.upsertProfileAsync(key, prof);
+
+        for (const [, c] of clients) {
+          if (c.name && c.name.toLowerCase() === prof.name.toLowerCase()) {
+            c.completedCount = prof.completedDays.length;
+          }
+        }
+        broadcastRoster();
+
+        broadcast({
+          type: 'profile_updated',
+          studentName: prof.name,
+          xp: prof.xp,
+          completedDays: prof.completedDays,
+          adminEditedAt: prof.adminEditedAt
+        });
+
+        const updatedProfiles = loadProfiles();
+        const leaderboard = Object.values(updatedProfiles).sort((a, b) => (b.xp || 0) - (a.xp || 0));
+
+        res.writeHead(200, {
+          'Content-Type': 'application/json',
+          'Cache-Control': 'no-store'
+        });
+        res.end(JSON.stringify({ success: true, profile: prof, leaderboard }));
       } catch (err) {
         res.writeHead(400, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ success: false, error: 'Invalid JSON' }));

@@ -338,14 +338,28 @@ class AdventApp {
       .then(res => res.json())
       .then(data => {
         if (data && data.profile) {
-          const serverDays = data.profile.completedDays || [];
+          const serverDays = (data.profile.completedDays || []).slice().sort((a, b) => a - b);
           const localDays = this.studentProfile.completedDays || [];
-          const merged = Array.from(new Set([...localDays, ...serverDays])).sort((a, b) => a - b);
-          const maxXp = Math.max(this.studentProfile.xp || 0, data.profile.xp || 0);
+          const serverEdited = data.profile.adminEditedAt || "";
+          const localEdited = this.studentProfile.adminEditedAt || "";
 
-          const serverNeedsUpdate = merged.length > serverDays.length || maxXp > (data.profile.xp || 0);
-          this.studentProfile.completedDays = merged;
-          this.studentProfile.xp = maxXp;
+          let finalDays;
+          let finalXp;
+          let serverNeedsUpdate = false;
+
+          if (serverEdited && (!localEdited || serverEdited > localEdited)) {
+            // Respect authoritative teacher edit (even if days were removed or XP lowered)
+            finalDays = serverDays;
+            finalXp = data.profile.xp || 0;
+            this.studentProfile.adminEditedAt = serverEdited;
+          } else {
+            finalDays = Array.from(new Set([...localDays, ...serverDays])).sort((a, b) => a - b);
+            finalXp = Math.max(this.studentProfile.xp || 0, data.profile.xp || 0);
+            serverNeedsUpdate = finalDays.length > serverDays.length || finalXp > (data.profile.xp || 0);
+          }
+
+          this.studentProfile.completedDays = finalDays;
+          this.studentProfile.xp = finalXp;
           if (!overrides) {
             if (data.profile.avatar) this.studentProfile.avatar = data.profile.avatar;
             if (data.profile.color) this.studentProfile.color = data.profile.color;
@@ -503,6 +517,26 @@ class AdventApp {
           this.openDayModal(msg.day);
         }
       };
+
+      this.multiplayer.onProfileUpdated = (msg) => {
+        if (!msg || !msg.studentName || !this.studentProfile.name) return;
+        if (msg.studentName.toLowerCase() !== this.studentProfile.name.trim().toLowerCase()) return;
+
+        if (Array.isArray(msg.completedDays)) {
+          this.studentProfile.completedDays = msg.completedDays.slice().sort((a, b) => a - b);
+        }
+        if (typeof msg.xp === "number") {
+          this.studentProfile.xp = msg.xp;
+        }
+        if (msg.adminEditedAt) {
+          this.studentProfile.adminEditedAt = msg.adminEditedAt;
+        }
+        this.saveStudentProfile(false);
+        this.updateStatsUI();
+        this.updateAllDaysStatus();
+        this.checkAchievements();
+        this.showToast(`⭐ Вчитель оновив твій профіль: ${this.studentProfile.xp} XP, днів: ${this.studentProfile.completedDays.length}/31`);
+      };
     } else {
       this.multiplayer.updateProfile(this.studentProfile);
     }
@@ -591,6 +625,11 @@ class AdventApp {
         getReq.onsuccess = () => {
           const rec = getReq.result;
           if (rec && rec.data) {
+            const curEdited = this.studentProfile.adminEditedAt || "";
+            const idbEdited = rec.data.adminEditedAt || "";
+            if (curEdited && (!idbEdited || curEdited > idbEdited)) {
+              return;
+            }
             const idbDays = rec.data.completedDays || [];
             const curDays = this.studentProfile.completedDays || [];
             const merged = Array.from(new Set([...curDays, ...idbDays]));
@@ -2364,6 +2403,49 @@ class AdventApp {
       });
     }
 
+    // Direct Student XP & Days Editor controls
+    const editCancelBtn = document.getElementById("admin-edit-cancel-btn");
+    if (editCancelBtn) {
+      editCancelBtn.addEventListener("click", () => {
+        const box = document.getElementById("admin-player-editor");
+        if (box) box.style.display = "none";
+        this._editingPlayerName = null;
+      });
+    }
+    const editXpMinus = document.getElementById("admin-edit-xp-minus");
+    const editXpPlus = document.getElementById("admin-edit-xp-plus");
+    const editXpInput = document.getElementById("admin-edit-xp");
+    if (editXpMinus && editXpInput) {
+      editXpMinus.addEventListener("click", () => {
+        editXpInput.value = Math.max(0, (parseInt(editXpInput.value, 10) || 0) - 50);
+      });
+    }
+    if (editXpPlus && editXpInput) {
+      editXpPlus.addEventListener("click", () => {
+        editXpInput.value = Math.max(0, (parseInt(editXpInput.value, 10) || 0) + 50);
+      });
+    }
+    const editDaysToday = document.getElementById("admin-edit-days-today");
+    if (editDaysToday) {
+      editDaysToday.addEventListener("click", () => {
+        const maxDay = Math.max(1, Math.min(31, this.serverKyiv ? (this.serverKyiv.activeAdventDay || 6) : 6));
+        this._editingDaysSet = new Set();
+        for (let d = 1; d <= maxDay; d++) this._editingDaysSet.add(d);
+        this._refreshAdminEditDaysGrid();
+      });
+    }
+    const editDaysClear = document.getElementById("admin-edit-days-clear");
+    if (editDaysClear) {
+      editDaysClear.addEventListener("click", () => {
+        this._editingDaysSet = new Set();
+        this._refreshAdminEditDaysGrid();
+      });
+    }
+    const editSaveBtn = document.getElementById("admin-edit-save-btn");
+    if (editSaveBtn) {
+      editSaveBtn.addEventListener("click", () => this.saveAdminPlayerEdit());
+    }
+
     const saveTaskBtn = document.getElementById("admin-task-save-btn");
     if (saveTaskBtn) {
       saveTaskBtn.addEventListener("click", () => this.saveEditedTask());
@@ -2865,19 +2947,26 @@ class AdventApp {
     players.forEach((p, idx) => {
       const row = document.createElement("div");
       row.className = "leader-row";
-      const daysCount = Array.isArray(p.completedDays) ? p.completedDays.length : 0;
+      const daysArr = Array.isArray(p.completedDays) ? p.completedDays.slice().sort((a, b) => a - b) : [];
+      const daysCount = daysArr.length;
+      const daysPreview = daysCount > 0 ? daysArr.map(d => `№${d}`).join(", ") : "немає";
       const safeName = (p.name || "Учень").replace(/</g, "&lt;").replace(/>/g, "&gt;");
       row.innerHTML = `
         <div class="leader-rank">${idx + 1}.</div>
         <div class="leader-avatar">${p.avatar || "⭐"}</div>
         <div class="leader-name">
           <div>${safeName}</div>
-          <div style="font-size: 0.74rem; color: var(--text-muted);">Виконано днів: ${daysCount} / 31</div>
+          <div style="font-size: 0.74rem; color: var(--text-muted);">Днів: ${daysCount}/31 (${daysPreview})</div>
         </div>
         <div class="leader-xp">${p.xp || 0} XP</div>
-        <button class="btn-award-nick" title="Додати день або досвід цьому учню">⭐ +День/XP</button>
-        <button class="btn-delete-nick" title="Видалити нікнейм із рейтингу">🗑️ Видалити</button>
+        <button class="btn-edit-nick" title="Змінити XP та пройдені дні">✏️ Редагувати</button>
+        <button class="btn-award-nick" title="Швидко додати день або досвід">+День/XP</button>
+        <button class="btn-delete-nick" title="Видалити нікнейм із рейтингу">🗑️</button>
       `;
+      const editBtn = row.querySelector(".btn-edit-nick");
+      if (editBtn) {
+        editBtn.addEventListener("click", () => this.openAdminPlayerEditor(p));
+      }
       const awardBtn = row.querySelector(".btn-award-nick");
       if (awardBtn) {
         awardBtn.addEventListener("click", () => {
@@ -2902,6 +2991,85 @@ class AdventApp {
       }
       list.appendChild(row);
     });
+  }
+
+  _refreshAdminEditDaysGrid() {
+    const grid = document.getElementById("admin-edit-days-grid");
+    const countEl = document.getElementById("admin-edit-days-count");
+    if (!grid) return;
+    const daysSet = this._editingDaysSet || new Set();
+    if (countEl) {
+      countEl.textContent = `Пройдені дні (${daysSet.size} / 31):`;
+    }
+    grid.innerHTML = "";
+    for (let d = 1; d <= 31; d++) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      const active = daysSet.has(d);
+      btn.className = `admin-day-toggle${active ? " active" : ""}`;
+      btn.textContent = active ? `✓ ${d}` : `${d}`;
+      btn.title = active ? `Зняти День ${d}` : `Зарахувати День ${d}`;
+      btn.addEventListener("click", () => {
+        if (daysSet.has(d)) daysSet.delete(d);
+        else daysSet.add(d);
+        this._refreshAdminEditDaysGrid();
+      });
+      grid.appendChild(btn);
+    }
+  }
+
+  openAdminPlayerEditor(player) {
+    if (!player || !player.name) return;
+    const box = document.getElementById("admin-player-editor");
+    const titleEl = document.getElementById("admin-edit-title");
+    const xpInput = document.getElementById("admin-edit-xp");
+    if (!box) return;
+
+    this._editingPlayerName = player.name;
+    this._editingDaysSet = new Set(Array.isArray(player.completedDays) ? player.completedDays.map(n => parseInt(n, 10)).filter(n => n >= 1 && n <= 31) : []);
+
+    if (titleEl) {
+      titleEl.textContent = `✏️ ${player.avatar || "⭐"} ${player.name}`;
+    }
+    if (xpInput) {
+      xpInput.value = Number(player.xp) || 0;
+    }
+    this._refreshAdminEditDaysGrid();
+    box.style.display = "flex";
+    box.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+
+  saveAdminPlayerEdit() {
+    if (!this.adminPin || !this._editingPlayerName) return;
+    const xpInput = document.getElementById("admin-edit-xp");
+    const xp = xpInput ? Math.max(0, parseInt(xpInput.value, 10) || 0) : 0;
+    const completedDays = Array.from(this._editingDaysSet || []).sort((a, b) => a - b);
+
+    fetch("/api/admin/update-player", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        pin: this.adminPin,
+        studentName: this._editingPlayerName,
+        xp,
+        completedDays
+      })
+    })
+      .then(r => r.json())
+      .then(data => {
+        if (data && data.success) {
+          this.showToast(`✅ Збережено для ${data.profile.name}: ${data.profile.xp} XP, днів: ${data.profile.completedDays.length}/31`);
+          const box = document.getElementById("admin-player-editor");
+          if (box) box.style.display = "none";
+          this._editingPlayerName = null;
+          this.loadAdminPlayers();
+        } else {
+          this.showToast(`❌ Помилка: ${(data && data.error) || "Не вдалося зберегти"}`);
+        }
+      })
+      .catch(() => {
+        this.showToast("❌ Помилка зв'язку з сервером.");
+      });
   }
 
   awardStudentXP(studentName, day, xp, sourceSubmissionId = null, forceXp = true, onSuccess = null) {

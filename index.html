@@ -14,7 +14,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Comfortaa:wght@600;700&family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   
   <!-- Stylesheet -->
-  <link rel="stylesheet" href="css/style.css?v=20261204b">
+  <link rel="stylesheet" href="css/style.css?v=20261206a">
   
   <!-- Three.js + OrbitControls + Canvas Confetti via CDN -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -635,8 +635,36 @@
             </div>
 
             <p style="font-size: 0.82rem; color: var(--text-muted); margin: 0;">
-              Тут також можна швидко додати XP/день конкретному учню або видалити зайві нікнейми:
+              Натисни <b>✏️ Редагувати</b> біля будь-якого учня, щоб змінити точну кількість XP або відмітити/зняти пройдені дні (1–31):
             </p>
+
+            <!-- Direct XP & Completed Days Editor Box (shown when clicking Edit on a student) -->
+            <div id="admin-player-editor" class="admin-player-editor" style="display: none;">
+              <div class="admin-player-editor-head">
+                <span id="admin-edit-title" style="font-weight: 800; color: #7dd3fc; font-size: 0.95rem;">✏️ Редагування учня</span>
+                <button type="button" id="admin-edit-cancel-btn" class="admin-quick-btn">✖ Закрити</button>
+              </div>
+              <div class="admin-player-editor-xp-row">
+                <label style="font-size: 0.84rem; color: var(--text-muted); font-weight: 700;">
+                  Досвід (XP):
+                  <input type="number" id="admin-edit-xp" class="form-input" min="0" max="99999" step="10" style="width: 110px; padding: 6px 10px; margin-left: 6px; font-weight: 700;">
+                </label>
+                <button type="button" id="admin-edit-xp-minus" class="admin-quick-btn">-50 XP</button>
+                <button type="button" id="admin-edit-xp-plus" class="admin-quick-btn">+50 XP</button>
+              </div>
+              <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 4px;">
+                <span id="admin-edit-days-count" style="font-size: 0.82rem; color: #34d399; font-weight: 700;">Пройдені дні (0 / 31):</span>
+                <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                  <button type="button" id="admin-edit-days-today" class="admin-quick-btn">📅 До сьогодні</button>
+                  <button type="button" id="admin-edit-days-clear" class="admin-quick-btn">🗑️ Очистити дні</button>
+                </div>
+              </div>
+              <div id="admin-edit-days-grid" class="admin-edit-days-grid"></div>
+              <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px;">
+                <button type="button" id="admin-edit-save-btn" class="btn-admin-approve" style="padding: 8px 18px;">💾 Зберегти XP і дні</button>
+              </div>
+            </div>
+
             <div id="admin-players-list" class="admin-submissions-list"></div>
           </div>
         </div>
@@ -656,11 +684,11 @@
   <div id="toast">✨ Повідомлення</div>
 
   <!-- Scripts -->
-  <script src="js/days-data.js?v=20261204b"></script>
-  <script src="js/audio.js?v=20261204b"></script>
-  <script src="js/scene3d.js?v=20261204b"></script>
-  <script src="js/characters3d.js?v=20261204b"></script>
-  <script src="js/multiplayer.js?v=20261204b"></script>
-  <script src="js/app.js?v=20261204b"></script>
+  <script src="js/days-data.js?v=20261206a"></script>
+  <script src="js/audio.js?v=20261206a"></script>
+  <script src="js/scene3d.js?v=20261206a"></script>
+  <script src="js/characters3d.js?v=20261206a"></script>
+  <script src="js/multiplayer.js?v=20261206a"></script>
+  <script src="js/app.js?v=20261206a"></script>
 </body>
 </html>
